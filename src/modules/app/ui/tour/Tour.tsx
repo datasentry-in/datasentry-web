@@ -68,9 +68,14 @@ async function scrollSettled(el: Element, ms = 1500) {
 }
 
 export default function Tour({
-  chapters, onStart, clipFor, icons,
+  chapters, onStart, clipFor, icons, welcome,
 }: {
   chapters: TourChapter[];
+  /**
+   * A localStorage key: on a browser's first visit (the key unset) the start panel opens by itself, on
+   * Autopilot with Read aloud on, and the key is set so it never opens unasked again.
+   */
+  welcome?: string;
   /** Run before a fresh start — e.g. setting the demo's data back to as recorded. */
   onStart?: () => void;
   /** A step's recorded narration, or null for a silent step (the tour then times itself). */
@@ -91,6 +96,28 @@ export default function Tour({
     const want = new URLSearchParams(window.location.search).get('tour');
     if (want && chapters.some((c) => c.id === want)) setTour((s) => (s.open === 'run' ? {} : { open: 'panel', focus: want, mode: 'auto' }));
   }, [chapters]);
+
+  // A first visit: the start panel opens by itself once the page has eased in — never over anything already
+  // open. The key is set when it opens (not on mounting, which a quick remount would spend), so it opens once.
+  useEffect(() => {
+    if (!welcome) return;
+    let first = false;
+    try {
+      first = localStorage.getItem(welcome) === null;
+    } catch {
+      /* storage blocked: we couldn't remember having asked, so don't ask */
+    }
+    if (!first) return;
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(welcome, '1');
+      } catch {
+        /* ignore */
+      }
+      setTour((s) => (s.open ? {} : { open: 'panel', focus: null, mode: 'auto', voice: true }));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [welcome]);
 
   /** Start a run of these chapters: fresh (the demo's data reset first) or carrying on (Resume). */
   const start = (ids: string[], index = 0, fresh = true) => {
