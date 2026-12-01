@@ -30,6 +30,7 @@ export default function Portfolio() {
       </div>
 
       <Panel
+        tour="portfolio"
         title="Engagements"
         sub="Readiness score is recomputed whenever the register or evidence changes"
         flush

@@ -173,6 +173,8 @@ function durationOf(c: TourChapter, clipFor?: ClipFor) {
   return c.steps.reduce((t, s, n) => t + ((clipFor?.(c.id, n, s)?.seconds ?? 0) * 1000 || readTime(s)) + 1500, 0);
 }
 const minutes = (ms: number) => `${Math.max(1, Math.round(ms / 60000))} min`;
+/** A chapter title mid-sentence: its first letter lowered, names inside it left as they are. */
+const inSentence = (title: string) => title.charAt(0).toLowerCase() + title.slice(1);
 
 /* -------------------------------------------------------------------- start */
 
@@ -269,7 +271,7 @@ export function TourStart({
               <>
                 <button type="button" onClick={() => start(chapters.map((c) => c.id))} className={OUTLINE}>Whole tour</button>
                 <button type="button" onClick={() => start([focus.id])} className={PRIMARY}>
-                  {state.mode === 'auto' && <Glyph d={PLAY} className="h-3 w-3" fill />}{playWord} {focus.title.toLowerCase()}
+                  {state.mode === 'auto' && <Glyph d={PLAY} className="h-3 w-3" fill />}{playWord} {inSentence(focus.title)}
                 </button>
               </>
             ) : (
@@ -376,7 +378,7 @@ export function TourCorner({
       <PanelHead
         title={
           <p key={ending ? 'end' : 'run'} className="truncate text-[13px] font-semibold">
-            {ending ? (whole ? 'That’s the tour' : `That’s ${lastChapter?.title.toLowerCase()}`) : 'Product tour'}
+            {ending ? (whole ? 'That’s the tour' : `That’s ${inSentence(lastChapter?.title ?? '')}`) : 'Product tour'}
           </p>
         }
         caption={ending ? 'Product tour' : folded && current ? `${current.chapter.title} · ${current.n + 1} of ${current.of}` : `${state.index + 1} of ${steps.length} · ${scope}`}

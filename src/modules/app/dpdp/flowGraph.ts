@@ -24,8 +24,10 @@ export type RegisterEdits = {
   parties: Record<string, Partial<Pick<Party, 'region' | 'safeguard'>>>;
   /** A notice's versions as edited this session (a draft changed, a version published). */
   notices: Record<string, NoticeVersion[]>;
+  /** Activities drafted into the register this session — from the discovery interview, AI-suggested until reviewed. */
+  added?: Activity[];
 };
-export const NO_EDITS: RegisterEdits = { activities: {}, parties: {}, notices: {} };
+export const NO_EDITS: RegisterEdits = { activities: {}, parties: {}, notices: {}, added: [] };
 
 export const REGIONS: Region[] = ['IN', 'SG', 'US', 'UK', 'IE', 'DE'];
 export const REGION_NAME: Record<Region, string> = {
@@ -42,7 +44,7 @@ type Register = Pick<ClientData, 'activities' | 'parties' | 'transfers' | 'gaps'
 /** The register with this session's edits applied. */
 export function applyEdits(d: Pick<ClientData, 'activities' | 'parties' | 'consent'>, edits: RegisterEdits = NO_EDITS) {
   return {
-    activities: d.activities.map((a) => (edits.activities[a.id] ? { ...a, ...edits.activities[a.id] } : a)),
+    activities: [...d.activities, ...(edits.added ?? [])].map((a) => (edits.activities[a.id] ? { ...a, ...edits.activities[a.id] } : a)),
     parties: d.parties.map((p) => (edits.parties[p.id] ? { ...p, ...edits.parties[p.id] } : p)),
     notices: (d.consent?.notices ?? []).map((n): Notice => (edits.notices[n.id] ? { ...n, versions: edits.notices[n.id] } : n)),
   };
@@ -176,4 +178,4 @@ export const findingsOn = (d: Register, edits: RegisterEdits, activity: string) 
 
 /** How many register edits are in play — for "showing N edits" and a reset. */
 export const editCount = (e: RegisterEdits) =>
-  Object.keys(e.activities).length + Object.keys(e.parties).length + Object.keys(e.notices ?? {}).length;
+  Object.keys(e.activities).length + Object.keys(e.parties).length + Object.keys(e.notices ?? {}).length + (e.added?.length ?? 0);

@@ -66,24 +66,64 @@
       "seconds": 10.38
     },
     "discovery-1": {
-      "hash": "24c16089",
-      "seconds": 17.18
+      "hash": "b760c227",
+      "seconds": 19.6
+    },
+    "discovery-10": {
+      "hash": "e639c165",
+      "seconds": 11.55
+    },
+    "discovery-11": {
+      "hash": "c5b49751",
+      "seconds": 17.12
     },
     "discovery-2": {
+      "hash": "c77c0ba2",
+      "seconds": 11.6
+    },
+    "discovery-3": {
+      "hash": "940e9017",
+      "seconds": 13.07
+    },
+    "discovery-4": {
       "hash": "a6d7633c",
       "seconds": 15.8
     },
-    "discovery-3": {
+    "discovery-5": {
       "hash": "1651bf6c",
       "seconds": 17.82
     },
-    "discovery-4": {
+    "discovery-6": {
       "hash": "6fed0c07",
       "seconds": 11.43
     },
-    "discovery-5": {
+    "discovery-7": {
       "hash": "f49e753e",
       "seconds": 16.93
+    },
+    "discovery-8": {
+      "hash": "7aad96cf",
+      "seconds": 13.82
+    },
+    "discovery-9": {
+      "hash": "c69e412d",
+      "seconds": 12.47
+    },
+    "firm-1": {
+      "hash": "e3f93251",
+      "seconds": 12.45
+    },
+    "firm-2": {
+      "hash": "38ec80cb",
+      "seconds": 13.25
+    },
+    "firm-3": {
+      "hash": "b73e1aa0",
+      "seconds": 11.95
+    },
+    "firm-4": {
+      "hash": "acf139e9",
+      "seconds": 22.6
     },
     "flows-1": {
       "hash": "eaf51934",
@@ -168,10 +208,6 @@
     "proof-5": {
       "hash": "f4523015",
       "seconds": 12.57
-    },
-    "proof-6": {
-      "hash": "acf139e9",
-      "seconds": 22.6
     },
     "register-1": {
       "hash": "d80bf480",

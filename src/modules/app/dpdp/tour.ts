@@ -51,15 +51,27 @@ export const TOUR: TourChapter[] = [
   {
     id: 'discovery',
     icon: 'discovery',
-    title: 'Discovery that asks the right questions',
-    summary: 'A new client’s interview: role, the offshore exemption’s two conditions, “Don’t know” kept as a gap, and the rule engine’s conclusions.',
+    title: 'Discovery, captured live',
+    summary: 'A new client’s interview, answered live: the register drafts itself, the rule engine concludes, and the draft goes to the register for review.',
     steps: [
       {
         route: demoPath('meridian', 'discovery'),
         target: '[data-tour="interview-s1"]',
         title: 'Plain questions, not a spreadsheet',
-        body: 'Meridian, a 410-person helpdesk, has just started. Fifteen seed questions in plain language cover its role, scope, the offshore exemption, children’s data, transfers, vendors and breach readiness.',
-        act: { label: 'Answer for a sample helpdesk', action: 'interview:fill', settle: 900 },
+        body: 'Meridian, a 410-person helpdesk, has just started. The consultant runs the interview live with its HR head: fifteen plain questions on role, scope, the offshore exemption, children’s data, transfers, vendors and breach readiness.',
+        act: { label: 'Type the first answer', action: 'interview:type', arg: 'what', settle: 1900 },
+      },
+      {
+        target: '[data-tour="q-systems"]',
+        title: 'Each answer opens or closes a branch',
+        body: 'Every system ticked pulls its activities from the ITES domain pack; every one left out removes a whole branch of questions.',
+        act: { label: 'Tick the systems', action: 'interview:type', arg: 'systems', settle: 2300 },
+      },
+      {
+        target: '[data-tour="interview-draft"]',
+        title: 'The register drafts itself as you go',
+        body: 'Rows appear as the answers come in, from the domain pack and from Meridian’s own description — each marked AI-suggested until a consultant reviews it.',
+        act: { label: 'Answer the rest', action: 'interview:fill', settle: 900 },
       },
       {
         target: '[data-tour="q-role"]',
@@ -81,6 +93,30 @@ export const TOUR: TourChapter[] = [
         target: '[data-tour="interview-rules"]',
         title: 'The rule engine draws the conclusions',
         body: 'The model chooses and phrases the questions; a versioned rule set decides what follows, each line citing its provision — the exemption, the gaps, and findings like a breach procedure that exists only informally.',
+      },
+      {
+        target: '[data-tour="q-candidate_retention"]',
+        title: 'The next section depends on the last',
+        body: 'Section 2 was chosen from Meridian’s answers: the talent pool, background checks, call recordings, dependants. Meridian has never deleted a CV.',
+        act: { label: 'Answer and generate section 3', action: 'interview:s2', settle: 3800 },
+      },
+      {
+        target: '[data-tour="interview-s3"]',
+        title: 'Follow-ups aimed at one answer',
+        body: 'Because no CV has ever been deleted, the engine asks how many there are and offers to look on the next walkthrough. Nothing is uploaded or exported.',
+        act: { label: 'Close the interview', action: 'interview:close', settle: 900 },
+      },
+      {
+        target: '[data-tour="interview-done"]',
+        title: 'Into the register',
+        body: 'The interview produced a draft register, an exemption candidate and its first findings. One click sends the draft to Meridian’s register for review.',
+        act: { label: 'Send it to the register', action: 'interview:send', settle: 900 },
+      },
+      {
+        route: demoPath('meridian', 'ropa'),
+        target: '[data-tour="ropa-register"]',
+        title: 'A draft, waiting for review',
+        body: 'Meridian’s register now holds the drafted activities, each AI-suggested. The consultant reviews each row, the client confirms it, and the rule engine raises what’s missing — such as consent with no notice yet.',
       },
     ],
   },
@@ -381,6 +417,32 @@ export const TOUR: TourChapter[] = [
         target: '[data-tour="evidence-audit"]',
         title: 'Every change on the record',
         body: 'Every edit lands in an append-only, hash-chained audit trail, old value to new. That is the evidence that the programme is real, not just written down.',
+      },
+    ],
+  },
+  {
+    id: 'firm',
+    icon: 'inbox',
+    title: 'How DataSentry runs it',
+    summary: 'The consultant’s side, across clients: every engagement side by side, what changed, and their own work — then what the programme covers.',
+    steps: [
+      {
+        route: demoPath(),
+        target: '[data-tour="portfolio"]',
+        title: 'Every client, side by side',
+        body: 'DataSentry runs each client’s programme from one console: readiness, open requests and breach clocks for every engagement, the most urgent first.',
+      },
+      {
+        route: demoPath('inbox'),
+        target: '[data-tour="inbox"]',
+        title: 'What changed while you were away',
+        body: 'The inbox gathers what client owners changed and said across every client — attestations, comments, edits — so the consultant starts the day knowing what moved.',
+      },
+      {
+        route: demoPath('assigned'),
+        target: '[data-tour="assigned"]',
+        title: 'Your own work, across clients',
+        body: 'Assigned to me is the consultant’s side: requests to answer, intimations to draft, reviews and check-ins, each with its client and its date.',
       },
       {
         title: 'What this covers',

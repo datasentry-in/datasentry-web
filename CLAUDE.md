@@ -79,8 +79,9 @@ src/modules/app/dpdp/    the DPDP product
   tasksLive.ts           fulfilment tasks as they stand: recorded + raised by this session's withdrawals + attestations
   demoState.ts           resetDemo() — every session change back to the data as recorded (the tour starts here)
   i18n.ts                the public consent pages' own words in hi/mr/kn/te; `translator` falls back to English
-  tour.ts                the guided tour: 10 chapters, the pitch end to end (overview → discovery → register → map →
-                         gaps → consent → loophole → rights → breach → proof), copy + targets + actions
+  tour.ts                the guided tour: 11 chapters, the pitch end to end (overview → discovery, live → register →
+                         map → gaps → consent → loophole → rights → breach → proof → how DataSentry runs it), covering
+                         every sidebar item; copy + targets + actions
   tourNarration.ts       the tour's recorded narration: voice (Kokoro af_heart, American), pauses, pinned words,
                          what each card says aloud, clip lookup (silent when a card's words changed since)
   routes.ts              DEMO_BASE + demoPath()
@@ -265,9 +266,10 @@ src/modules/app/dpdp/    the DPDP product
   write appears in both. **The tour's place is not** (`shared: false`): shared, every open tab would run the tour
   and play its narration at once. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
   and starting the tour call `resetDemo()`.
-- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: ten
-  chapters walking a firm from first interview to compliance file, opening on a scene-setting card and closing on
-  what the programme covers. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
+- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: eleven
+  chapters walking a firm from first interview to compliance file and the consultant's cross-client view, opening
+  on a scene-setting card and closing on what the programme covers. Every sidebar item is in it — keep it that
+  way when the sidebar changes. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
   SVG-dimmed spotlight (firma's 45%), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
   in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
   step has no clip; one clip plays at a time, page-wide). Two modes, Autopilot (plays itself) and Guided (you click
@@ -343,6 +345,10 @@ src/modules/app/dpdp/    the DPDP product
   what still applies (s.8(1) accountability, s.8(5) security safeguards); the firm's own employees, candidates and
   vendors are never exempt, so an exemption answer never prunes HR branches; every multi-select has "Don't know",
   which is recorded as a **gap** (its own rule kind), never as a No. Security safeguards are s.8(5), not s.8(4).
+  The register draft builds live as answers come in; "Send the draft to the register" (`draftRegister` → the
+  register edits' `added`) puts it in the client's RoPA, every row AI-suggested, bases as the ITES pack suggests,
+  retention "Not stated", roles from the rules — so a client in discovery (Meridian) gets a draft register
+  (`DraftRegister.tsx`) that the rule engine already reads. Its other modules stay "Starts after discovery".
 - **Model fills fields; the rule engine draws conclusions.** Copy and UI in the mock keep
   that line: AI-suggested content carries provenance; findings cite a provision.
 - **Statutory citations need Gazette verification** before any generated document is

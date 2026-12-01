@@ -1,6 +1,7 @@
 import { loadClient } from '@/modules/app/dpdp/routeData';
 import ModulePending from '@/modules/app/dpdp/components/ModulePending';
 import RopaRegister, { BasisCounts, RopaFacts } from '@/modules/app/dpdp/components/RopaRegister';
+import DraftRegister from '@/modules/app/dpdp/components/DraftRegister';
 import ListHeader from '@/modules/app/ui/ListHeader';
 import {
   DemoNote, Panel, TableWrap, Tag, Td, Th,
@@ -9,7 +10,16 @@ import {
 
 export default async function Ropa({ params }: { params: Promise<{ org: string }> }) {
   const { org, d } = await loadClient(params);
-  if (!d.registerBuilt) return <ModulePending org={org} title="Record of processing activities" what="The record of processing activities" />;
+  // A client in discovery: empty until the interview sends its draft register.
+  if (!d.registerBuilt) {
+    return (
+      <DraftRegister
+        org={org.slug}
+        name={org.name}
+        pending={<ModulePending org={org} title="Record of processing activities" what="The record of processing activities" />}
+      />
+    );
+  }
   const ACTIVITIES = d.activities;
   const legitimate = d.basisBreakdown.filter((b) => b.label.startsWith('s.7(i)') || b.label === 'Legal obligation').reduce((n, b) => n + b.count, 0);
 

@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Org } from '@/modules/app/dpdp/types';
 import {
-  CALL_META, SAMPLE_ANSWERS, SECTION_1, buildSection2, buildSection3, fireRules, proposeActivities, unknowns,
+  CALL_META, SAMPLE_ANSWERS, SAMPLE_SECTION2, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
+import { addActivities } from '@/modules/app/dpdp/registerEdits';
 import { useDemoAction } from '@/modules/app/ui/demoActions';
+import { useToast } from '@/modules/app/ui/Toast';
 import type { Answers, Question, Section } from '@/modules/app/dpdp/mock/interview';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { ProvenanceTag } from '@/modules/app/dpdp/components/Tags';
@@ -221,6 +223,12 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
   const [section2, setSection2] = useState<Section | null>(null);
   const [section3, setSection3] = useState<Section | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
+  const [sent, setSent] = useState<number | null>(null);
+  const toast = useToast();
+  const typing = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (typing.current) clearInterval(typing.current);
+  }, []);
 
   const set = (id: string) => (v: Update) =>
     setAnswers((a) => ({ ...a, [id]: typeof v === 'function' ? v(a[id]) : v }));
@@ -256,9 +264,44 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     setPhase('s1');
   };
 
-  // The tour's "do it for me": a sample helpdesk's answers, then the engine's next section.
-  useDemoAction('interview:fill', () => setAnswers(SAMPLE_ANSWERS));
+  /** The draft register goes to the client's register, every row AI-suggested until reviewed. */
+  const send = () => {
+    const rows = draftRegister(answers);
+    addActivities(org.slug, rows);
+    setSent(rows.length);
+    toast(`${rows.length} draft activities in ${org.name.split(' ')[0]}’s register`, 'Every row is AI-suggested until a consultant reviews it and the client confirms it.');
+  };
+
+  // The tour's "do it for me", answered as a person would: the description typed in, the systems
+  // ticked one by one, the rest of the sample helpdesk's answers, the engine's next sections.
+  useDemoAction('interview:type', (id) => {
+    if (!id) return;
+    if (typing.current) clearInterval(typing.current);
+    const want = SAMPLE_ANSWERS[id];
+    let n = 0;
+    typing.current = window.setInterval(() => {
+      if (typeof want === 'string') {
+        n = Math.min(want.length, n + 5);
+        setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
+        if (n >= want.length && typing.current) clearInterval(typing.current);
+      } else {
+        n += 1;
+        setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
+        if (n >= want.length && typing.current) clearInterval(typing.current);
+      }
+    }, typeof want === 'string' ? 35 : 170);
+  });
+  useDemoAction('interview:fill', () => setAnswers((a) => ({ ...SAMPLE_ANSWERS, ...a, what: SAMPLE_ANSWERS.what, systems: SAMPLE_ANSWERS.systems })));
   useDemoAction('interview:generate', () => phase === 's1' && generate2());
+  useDemoAction('interview:s2', () => {
+    if (!section2) return;
+    const next = { ...answers, ...SAMPLE_SECTION2 };
+    setAnswers(next);
+    setSection3(buildSection3(next));
+    setPhase('gen3');
+  });
+  useDemoAction('interview:close', () => setPhase('done'));
+  useDemoAction('interview:send', send);
 
   const totalAsked = SECTION_1.length + (section2?.questions.length ?? 0) + (section3?.questions.length ?? 0);
 
@@ -333,10 +376,11 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       </Panel>
 
       {/* What section 1 already produced */}
-      {phase !== 's1' && proposed.length > 0 && (
+      {proposed.length > 0 && (
         <Panel
+          tour="interview-draft"
           title="Register draft so far"
-          sub="Proposed by the model from section 1 — every row is AI suggested until a consultant reviews it"
+          sub="Proposed as you answer — every row is AI suggested until a consultant reviews it"
           right={<ProvenanceTag p="ai_suggested" />}
           flush
         >
@@ -473,6 +517,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Section 3 */}
       {section3 && (phase === 's3' || phase === 'done') && (
         <Panel
+          tour="interview-s3"
           title={`Section 3 — ${section3.name}`}
           sub="Each of these exists because of a specific answer you gave in section 2"
           right={<Tag tone="info">{answeredCount(section3.questions)}/{section3.questions.length} answered</Tag>}
@@ -502,7 +547,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
 
       {/* Wrap-up */}
       {phase === 'done' && (
-        <Panel title="What this produced" sub={`${org.name} · discovery, phase 1 of 3`}>
+        <Panel tour="interview-done" title="What this produced" sub={`${org.name} · discovery, phase 1 of 3`}>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               ['Activities proposed', String(proposed.length), 'all AI suggested, none reviewed'],
@@ -523,6 +568,20 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
               professional-liability control, and it is the reason the generated pack is defensible at all.
             </DemoNote>
             <div className="flex flex-wrap items-center gap-3">
+              {sent === null ? (
+                <button
+                  type="button"
+                  onClick={send}
+                  data-tour="interview-send"
+                  className="rounded-md bg-[var(--ds-accent)] px-3 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)]"
+                >
+                  Send the draft to the register
+                </button>
+              ) : (
+                <Button as="link" variant="primary" href={demoPath(org.slug, 'ropa')}>
+                  Open the draft register — {sent} activities
+                </Button>
+              )}
               <Button as="link" href={demoPath('northstar', 'ropa')}>
                 See a completed register
               </Button>

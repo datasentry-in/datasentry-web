@@ -12,6 +12,8 @@
  * viewer sees genuinely depend on what they answered in section 1.
  */
 
+import type { Activity, Basis, Role } from '../types';
+
 export type Answers = Record<string, string | string[]>;
 
 export type Choice = { value: string; label: string; hint?: string };
@@ -968,6 +970,65 @@ export function proposeActivities(a: Answers): DerivedRow[] {
     push('PA-13', 'Vendor & contractor management', 'Vendor contact', 'Fiduciary regardless of department', 'proposed');
   }
   return rows;
+}
+
+/** Section 2 answers for the sample helpdesk — enough to open section 3's follow-ups. */
+export const SAMPLE_SECTION2: Answers = {
+  offshore_evidence: 'partly',
+  candidate_retention: 'never',
+  bgv: 'vendor_no_dpa',
+  biometric_purpose: ['attendance', 'access'],
+  cctv_retention: '30',
+  dependants: 'yes_minors',
+  monitoring_scope: ['dlp', 'calls'],
+  client_data: ['client_customers'],
+  call_recordings: ['client_policy', 'qa_access'],
+  posh: 'locked',
+  labour_records: 'unsure',
+};
+
+/** What the ITES domain pack knows about each proposed row: department, purpose, its usual basis and where it runs. */
+const PACK: Record<string, { department: string; purpose: string; basis: Basis; systems: string[]; items: number }> = {
+  'PA-01': { department: 'Human Resources', purpose: 'Evaluate applicants against open roles', basis: 'Consent', systems: ['Applicant tracking system'], items: 12 },
+  'PA-02': { department: 'Human Resources', purpose: 'Verify identity, education and employment before joining', basis: 'Consent', systems: ['Verification vendor portal'], items: 10 },
+  'PA-03': { department: 'Human Resources', purpose: 'Keep the personnel file through employment', basis: 's.7(i) employment', systems: ['HRMS'], items: 20 },
+  'PA-04': { department: 'Finance', purpose: 'Compute and pay salaries, reimbursements and deductions', basis: 's.7(i) employment', systems: ['Payroll'], items: 16 },
+  'PA-05': { department: 'Finance', purpose: 'Discharge PF, ESIC, professional tax and TDS obligations', basis: 'Legal obligation', systems: ['EPFO and ESIC portals', 'TRACES'], items: 11 },
+  'PA-06': { department: 'Administration', purpose: 'Record attendance and control access to the floor', basis: 's.7(i) employment', systems: ['Biometric terminals'], items: 6 },
+  'PA-07': { department: 'Administration', purpose: 'Secure the premises and record visitors', basis: 's.7(i) safeguarding', systems: ['CCTV', 'Visitor register'], items: 5 },
+  'PA-08': { department: 'Human Resources', purpose: 'Enrol employees and their dependants in the group policy', basis: 'Consent', systems: ['Insurer portal'], items: 12 },
+  'PA-09': { department: 'Marketing', purpose: 'Answer enquiries and stay in touch with past contacts', basis: 'Not determined', systems: ['CRM'], items: 5 },
+  'PA-10': { department: 'Information Technology', purpose: 'Detect loss of client data from managed endpoints', basis: 's.7(i) safeguarding', systems: ['Endpoint and DLP agents'], items: 8 },
+  'PA-11': { department: 'Operations', purpose: 'Resolve client end users’ support tickets', basis: 'Not determined', systems: ['Helpdesk platform'], items: 9 },
+  'PA-12': { department: 'Operations', purpose: 'Support foreign clients’ end users outside India', basis: 's.17(1)(d) exempt', systems: ['Client environments'], items: 9 },
+  'PA-13': { department: 'Finance', purpose: 'Onboard, contract with and pay vendors', basis: 'Legal obligation', systems: ['Accounting system'], items: 10 },
+  'PA-14': { department: 'Operations', purpose: 'Support Indian clients and end users in India', basis: 'Not determined', systems: ['Helpdesk platform'], items: 9 },
+  'PA-15': { department: 'Operations', purpose: 'Record calls for quality and client audit', basis: 'Not determined', systems: ['Call recording and QA'], items: 4 },
+  'PA-16': { department: 'Information Technology', purpose: 'Run email, drives and shared folders', basis: 's.7(i) employment', systems: ['Microsoft 365 / Google Workspace'], items: 6 },
+  'PA-17': { department: 'Marketing', purpose: 'Take enquiries and measure use of the website', basis: 'Consent', systems: ['Website'], items: 5 },
+  'PA-18': { department: 'Operations', purpose: 'Talk to candidates and customers by chat', basis: 'Not determined', systems: ['Chat and WhatsApp'], items: 4 },
+};
+
+/**
+ * The draft register the interview produces: each proposed row with the pack's
+ * department, purpose, usual basis and systems — all AI-suggested until a
+ * consultant reviews them. Role follows the rule engine (R-02, R-04); retention
+ * is never guessed, so every row starts "Not stated".
+ */
+export function draftRegister(a: Answers): Activity[] {
+  const processorSide = has(a, 'role', 'client');
+  return proposeActivities(a).map((r) => {
+    const p = PACK[r.id];
+    const role: Role = r.id === 'PA-12' ? 'Exempt' : (r.id === 'PA-11' || r.id === 'PA-14') && processorSide ? 'Processor' : 'Fiduciary';
+    return {
+      id: r.id, name: r.name, department: p?.department ?? 'To confirm', purpose: p?.purpose ?? r.note,
+      principals: r.principals, items: p?.items ?? 0, systems: p?.systems ?? [], role,
+      basis: p?.basis ?? 'Not determined', retention: 'Not stated',
+      processors: r.id === 'PA-02' && has(a, 'processors', 'bgv') ? ['Verification agency (to be named)'] : r.id === 'PA-08' && has(a, 'processors', 'insurer') ? ['Insurer (to be named)'] : [],
+      crossBorder: r.id === 'PA-12' ? 'Data stays with the clients abroad (to confirm)' : null,
+      provenance: 'ai_suggested',
+    };
+  });
 }
 
 /* ------------------------------------------------------------ the sections */
