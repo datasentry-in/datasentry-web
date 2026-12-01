@@ -75,7 +75,7 @@ export default function Tour({
   // `?tour=<chapter>` opens the start panel offering that chapter — never over a run in progress.
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get('tour');
-    if (want && chapters.some((c) => c.id === want)) setTour((s) => (s.open === 'run' ? {} : { open: 'panel', focus: want }));
+    if (want && chapters.some((c) => c.id === want)) setTour((s) => (s.open === 'run' ? {} : { open: 'panel', focus: want, mode: 'auto' }));
   }, [chapters]);
 
   /** Start a run of these chapters: fresh (the demo's data reset first) or carrying on (Resume). */

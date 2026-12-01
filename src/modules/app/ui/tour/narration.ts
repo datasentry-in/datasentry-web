@@ -14,6 +14,9 @@ import type { SpokenWord } from './readAlong';
  */
 
 export type Clip = { src: string; timings: string; seconds: number };
+
+/** The clip playing now, page-wide: starting another stops it, so two never overlap. */
+let speaking: HTMLAudioElement | null = null;
 export type NarratorStatus = 'off' | 'loading' | 'playing' | 'paused' | 'done' | 'blocked' | 'failed';
 type State = { key: string | null; status: NarratorStatus; time: number; words: SpokenWord[] | null };
 
@@ -30,9 +33,11 @@ export function useNarrator(key: string | null, clip: Clip | null, paused: boole
   useEffect(() => {
     if (!key || !src || !timings) return;
     let live = true;
+    speaking?.pause();
     const a = new Audio(src);
     a.preload = 'auto';
     audio.current = a;
+    speaking = a;
     const set = (patch: Partial<State>) => {
       if (live) setS((p) => ({ ...(p.key === key ? p : { key, status: 'loading' as const, time: 0, words: null }), ...patch, key }));
     };
@@ -48,6 +53,7 @@ export function useNarrator(key: string | null, clip: Clip | null, paused: boole
       clearInterval(tick);
       a.pause();
       audio.current = null;
+      if (speaking === a) speaking = null;
     };
   }, [key, src, timings]);
 
@@ -57,12 +63,20 @@ export function useNarrator(key: string | null, clip: Clip | null, paused: boole
     const a = audio.current;
     if (!a || a.ended) return;
     if (paused) a.pause();
-    else if (a.paused && status !== 'blocked') a.play().catch(() => {});
+    else if (a.paused && status !== 'blocked') {
+      if (speaking !== a) speaking?.pause();
+      speaking = a;
+      a.play().catch(() => {});
+    }
   }, [paused, status]);
 
   /** Play after the browser held it back — called from a click. */
   const play = () => {
-    audio.current?.play().catch(() => {});
+    const a = audio.current;
+    if (!a) return;
+    if (speaking !== a) speaking?.pause();
+    speaking = a;
+    a.play().catch(() => {});
   };
 
   if (!key || !clip) return { status: 'off' as NarratorStatus, time: 0, words: null, play };

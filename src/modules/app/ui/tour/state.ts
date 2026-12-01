@@ -55,7 +55,8 @@ export type TourState = {
   focus: string | null;
 };
 const IDLE: TourState = { open: null, chapters: [], index: 0, mode: 'auto', voice: true, paused: false, seen: {}, resume: null, folded: false, focus: null };
-const store = sessionStore<TourState>('ds-tour-v2', IDLE);
+// This tab's tour only: shared across tabs, every open tab would run the tour — and play its narration — at once.
+const store = sessionStore<TourState>('ds-tour-v3', IDLE, { shared: false });
 const KEY = 'tour';
 
 export const useTourState = () => store.useFor(KEY);
@@ -63,8 +64,8 @@ export const tourState = () => store.get(KEY);
 export const setTour = (patch: Partial<TourState> | ((s: TourState) => Partial<TourState>)) =>
   store.update(KEY, (s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }));
 
-/** Open the start panel — offering one chapter first, when given. */
-export const openTour = (chapter?: string) => setTour({ open: 'panel', focus: chapter ?? null });
+/** Open the start panel — on Autopilot, the default, and offering one chapter first, when given. */
+export const openTour = (chapter?: string) => setTour({ open: 'panel', focus: chapter ?? null, mode: 'auto' });
 
 /** Close mid-run, keeping the place for Resume. */
 export const leaveTour = () => setTour((s) => ({ open: null, resume: s.open === 'run' ? { chapters: s.chapters, index: s.index } : s.resume }));

@@ -262,14 +262,16 @@ src/modules/app/dpdp/    the DPDP product
   under 18 take a guardian *attestation* (s.9), recorded as attested, never as verified.
 - **Session state is shared across tabs.** Register edits, consents and attestations live in `ui/sessionStore`
   (sessionStorage + BroadcastChannel): a public page opened beside the console shows the same data, and each
-  write appears in both. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
+  write appears in both. **The tour's place is not** (`shared: false`): shared, every open tab would run the tour
+  and play its narration at once. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
   and starting the tour call `resetDemo()`.
 - **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: ten
   chapters walking a firm from first interview to compliance file, opening on a scene-setting card and closing on
   what the programme covers. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
   SVG-dimmed spotlight (firma's 45%), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
   in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
-  step has no clip). Two modes, Autopilot (plays itself) and Guided (you click Next). **One panel in the
+  step has no clip; one clip plays at a time, page-wide). Two modes, Autopilot (plays itself) and Guided (you click
+  Next); the start panel opens on Autopilot every time. **One panel in the
   bottom-right corner, frosted** (`TourPanel.tsx`): before a run the start (mode cards, Read aloud, Resume, every
   chapter with its icon, length and seen-ring), during a run the outline (n of N, mode pill + Pause, run progress,
   chapters with the current one open to its steps; rings fill on the step clock, ticks once seen; folds itself when

@@ -5,12 +5,14 @@ import { useSyncExternalStore } from 'react';
 /**
  * State kept for this browser session, one value per key (a client's slug),
  * read through useSyncExternalStore so prerendered HTML (the empty value) never
- * mismatches. Kept in sessionStorage — a new session starts empty — and shared
- * with the console's other open tabs over a BroadcastChannel: a tab opened from
- * the console (a client's public consent page, say) asks the others for their
- * state when it has none, and every write shows in all of them.
+ * mismatches. Kept in sessionStorage — a new session starts empty — and, unless
+ * `shared: false`, shared with the console's other open tabs over a
+ * BroadcastChannel: a tab opened from the console (a client's public consent
+ * page, say) asks the others for their state when it has none, and every write
+ * shows in all of them. State that belongs to one tab — the guided tour's place —
+ * is not shared.
  */
-export function sessionStore<T>(name: string, empty: T) {
+export function sessionStore<T>(name: string, empty: T, { shared = true }: { shared?: boolean } = {}) {
   type All = Record<string, T>;
   let listeners: (() => void)[] = [];
   let cache: { raw: string | null; all: All } = { raw: null, all: {} };
@@ -45,7 +47,7 @@ export function sessionStore<T>(name: string, empty: T) {
   };
 
   // In the browser only: the module also runs while prerendering.
-  const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel(`ds:${name}`) : null;
+  const channel = shared && typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel(`ds:${name}`) : null;
   if (channel) {
     channel.onmessage = (e: MessageEvent<{ raw?: string; hello?: true }>) => {
       if (e.data.hello) {
