@@ -17,6 +17,7 @@ const SHEET = 'aside[role="dialog"]';
 export const TOUR: TourChapter[] = [
   {
     id: 'overview',
+    icon: 'overview',
     title: 'Where a client stands',
     summary: 'The readiness overview: the one next step, everything waiting on a person, the score, and the role per activity.',
     steps: [
@@ -49,6 +50,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'discovery',
+    icon: 'discovery',
     title: 'Discovery that asks the right questions',
     summary: 'A new client’s interview: role, the offshore exemption’s two conditions, “Don’t know” kept as a gap, and the rule engine’s conclusions.',
     steps: [
@@ -84,6 +86,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'register',
+    icon: 'ropa',
     title: 'One register behind everything',
     summary: 'The Record of Processing Activities: what is processed, on what basis, for how long, and which vendors touch it.',
     steps: [
@@ -107,6 +110,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'flows',
+    icon: 'flows',
     title: 'Where personal data goes',
     summary: 'The data flow map, generated from the register, with cross-border transfers and missing contracts flagged.',
     steps: [
@@ -133,6 +137,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'gaps',
+    icon: 'gaps',
     title: 'Findings with owners',
     summary: 'The gap report as a worklist: every finding with a provision, an owner, a date and its evidence.',
     steps: [
@@ -154,6 +159,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'consent',
+    icon: 'consent',
     title: 'Consent, end to end',
     summary: 'A candidate consents on the client’s page, it lands in a hash-chained ledger, they withdraw, and erasure work follows.',
     steps: [
@@ -239,6 +245,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'loophole',
+    icon: 'gaps',
     title: 'Closing a loophole',
     summary: 'Calling an activity consent doesn’t make it lawful: the rule engine raises a finding until a published notice asks for it.',
     steps: [
@@ -285,6 +292,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'rights',
+    icon: 'dsr',
     title: 'Rights requests, on the clock',
     summary: 'The privacy centre, the request desk with its response windows, erasure with the law’s exceptions, and tasks per system.',
     steps: [
@@ -315,6 +323,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'breach',
+    icon: 'breach',
     title: 'A breach, inside 72 hours',
     summary: 'Staff report an incident, the 72-hour clock runs, and the Board intimation drafts itself for sign-off.',
     steps: [
@@ -340,6 +349,7 @@ export const TOUR: TourChapter[] = [
   },
   {
     id: 'proof',
+    icon: 'evidence',
     title: 'Proof, without integrations',
     summary: 'How every fact is sourced, kept current and assembled into one compliance file — and what the whole programme covers.',
     steps: [

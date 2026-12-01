@@ -5,6 +5,7 @@ import { setPrefValue } from '@/modules/app/ui/prefs';
 import { resetDemo } from '@/modules/app/dpdp/demoState';
 import { TOUR } from '@/modules/app/dpdp/tour';
 import { narrationClip } from '@/modules/app/dpdp/tourNarration';
+import { ICONS } from '@/modules/app/ui/Icons';
 
 /**
  * The DPDP demo's guided tour. Mounted in the console shell and in the
@@ -17,6 +18,7 @@ export default function DemoTour() {
     <Tour
       chapters={TOUR}
       clipFor={narrationClip}
+      icons={ICONS}
       onStart={() => {
         resetDemo();
         setPrefValue('ds-public-lang', 'en');

@@ -264,12 +264,19 @@ src/modules/app/dpdp/    the DPDP product
   (sessionStorage + BroadcastChannel): a public page opened beside the console shows the same data, and each
   write appears in both. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
   and starting the tour call `resetDemo()`.
-- **The guided tour** (`ui/tour/Tour.tsx`, chapters in `dpdp/tour.ts`; after firma.bz's) is the pitch: ten
+- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: ten
   chapters walking a firm from first interview to compliance file, opening on a scene-setting card and closing on
   what the programme covers. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
-  SVG-dimmed spotlight, narrated by a clip recorded with Kokoro (`ui/tour/narration.ts` plays it; words fade in as
-  spoken via `ui/tour/readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
-  step has no clip). It plays itself or the viewer clicks through. A step's `act` runs through the page's own
+  SVG-dimmed spotlight (firma's 45%), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
+  in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
+  step has no clip). Two modes, Autopilot (plays itself) and Guided (you click Next). **One panel in the
+  bottom-right corner, frosted** (`TourPanel.tsx`): before a run the start (mode cards, Read aloud, Resume, every
+  chapter with its icon, length and seen-ring), during a run the outline (n of N, mode pill + Pause, run progress,
+  chapters with the current one open to its steps; rings fill on the step clock, ticks once seen; folds itself when
+  the target would sit under it; hidden below 1024px), after a run the ending (Replay / Done / Talk to DataSentry,
+  or on to the next chapter). The step card (firma's layout): a time bar in Autopilot, the chapter above the title,
+  read-aloud and close, "n of m · Skip tour", Back and the step's action or Next. State and the step clock live in
+  `state.ts` (session store, `ds-tour-v2`). A step's `act` runs through the page's own
   handlers (`useDemoAction` in `ui/demoActions.ts`), so the tour does what a person would — never DOM-poke a page
   from the tour. It crosses the console and the public layouts: state in the session store, a `DemoTour` mounted
   **in place** (not portalled — a portal lands in the outgoing page's root on navigation) in each layout's
