@@ -16,6 +16,31 @@ npx eslint <paths>   # lint the files you changed
 `src/modules/web/components/CookieConsent.tsx` has two pre-existing lint errors,
 so `npx eslint src` fails on files you did not touch. Lint changed paths instead.
 
+## Tour narration — Claude regenerates it after every demo change
+
+The guided tour's narration is recorded audio, not live speech. A card whose words have changed plays
+**silently** (its clip no longer matches its text) until the narration is regenerated. The user does not run
+this: Claude does, every time the demo changes, as part of that change.
+
+- **When:** after any change that touches the tour — a card's `title`, `body` or `spoken` in
+  `src/modules/app/dpdp/tour.ts`; steps added, removed or reordered; `speakable`, `NARRATION_VOICE`,
+  `NARRATION_PAUSES` or `PRONOUNCE` in `src/modules/app/dpdp/tourNarration.ts`. And after any demo change that
+  alters what a card describes (a figure, a name, a flow): rewrite the card first, then regenerate. When a page the
+  tour visits changes, also check its steps still find their `data-tour` targets.
+- **How:** from the repo root —
+
+  ```bash
+  ../../firma-one/firm-bz/frontend/scripts/tour-narration/.venv/bin/python scripts/tour-narration/generate.py
+  ```
+
+  It remakes only the clips whose text changed (`--force` remakes every one), removes clips no step uses, and
+  rewrites `src/modules/app/dpdp/tourNarration.manifest.json`. It runs on firma.bz's Python setup on this Mac
+  (Kokoro 0.9.4; espeak-ng and ffmpeg from Homebrew). If that is missing, create the local venv the script's
+  docstring describes (`scripts/tour-narration/.venv`, gitignored) and run it with that Python instead.
+- **Then:** commit the changed clips in `public/dpdp-tour/narration/` and the manifest with the demo change. The
+  script ends with "N made, M unchanged, K removed"; "0 made" after a wording change means the change did not
+  reach the card text.
+
 ## Structure: two modules, one codebase
 
 ```
@@ -251,12 +276,10 @@ src/modules/app/dpdp/    the DPDP product
   `.demo-root`. Entry: the header's Tour button, the account menu, the consent page, `?tour=<chapter>`. Narration
   copy: benefit first, then how; plain words; `spoken` only where the written form reads badly aloud. New pages a
   chapter visits need `data-tour` targets and demo actions for anything the tour does there.
-- **Narration clips** are made, not live: change a card's words and its clip goes silent (hash mismatch) until
-  `scripts/tour-narration/generate.py` is run (Kokoro, local; setup in its docstring — firma.bz's venv works:
-  `../../firma-one/firm-bz/frontend/scripts/tour-narration/.venv/bin/python scripts/tour-narration/generate.py`).
-  It reads the cards through `export-text.mjs`, remakes only changed clips into `public/dpdp-tour/narration/` and
-  writes `tourNarration.manifest.json`. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced
-  too much); no pinned pronunciations — `PRONOUNCE` exists for when one is needed.
+- **Narration clips** are made, not live — regenerate them after every demo change (see "Tour narration" under
+  Commands). The generator reads the cards through `export-text.mjs`, so the voice always says what the card
+  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much); no pinned
+  pronunciations — `PRONOUNCE` exists for when one is needed.
 - **Motion** (tokens and keyframes at the end of `console.css`): quick, subtle, transform/opacity only,
   ease-out in and faster out, all off under reduced motion. Every page eases in (`ds-page-in`: title,
   then body 40ms behind, a 4px rise over `--ds-dur-page` 200ms — keep it that short). Headline numbers
@@ -331,3 +354,4 @@ src/modules/app/dpdp/    the DPDP product
 
 - `main` deploys to production (datasentry.in) via Vercel. Merging a PR puts it live.
 - Commit to a branch and open a PR to `main`; run `npm run build` first.
+- A demo change ships with its narration: regenerate the tour's clips (see "Tour narration") before committing.
