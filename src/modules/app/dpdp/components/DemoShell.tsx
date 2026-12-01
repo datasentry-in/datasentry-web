@@ -120,7 +120,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
     <div className="demo-root flex min-h-screen flex-col">
     <ToastProvider>
       <Shortcuts org={org?.slug ?? null} />
-      <DemoTour />
+      <DemoTour welcome />
       {/* Top bar: product, the client you are in, then quick access and alerts. */}
       <header className="sticky top-0 z-40 h-14 border-b border-[var(--ds-border)] bg-[rgba(255,255,255,0.86)] backdrop-blur-md">
         <div className="flex h-full items-center gap-2 pr-4 lg:pr-5">

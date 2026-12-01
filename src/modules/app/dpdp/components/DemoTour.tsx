@@ -1,7 +1,7 @@
 'use client';
 
 import Tour, { openTour } from '@/modules/app/ui/tour/Tour';
-import { setPrefValue } from '@/modules/app/ui/prefs';
+import { TOUR_WELCOMED, setPrefValue } from '@/modules/app/ui/prefs';
 import { resetDemo } from '@/modules/app/dpdp/demoState';
 import { TOUR } from '@/modules/app/dpdp/tour';
 import { narrationClip } from '@/modules/app/dpdp/tourNarration';
@@ -12,13 +12,19 @@ import { ICONS } from '@/modules/app/ui/Icons';
  * client-branded public layout, so it carries on across both. It starts from
  * the data as recorded, with the public pages back in English. Narrated by
  * clips recorded with Kokoro (tourNarration.ts).
+ *
+ * `welcome` (the console's mount): a visitor's first time in the console opens
+ * the start panel by itself, on Autopilot with Read aloud on — remembered in
+ * localStorage, so it is offered once per browser. The public pages never open
+ * it unasked: they belong to the client's visitors.
  */
-export default function DemoTour() {
+export default function DemoTour({ welcome = false }: { welcome?: boolean }) {
   return (
     <Tour
       chapters={TOUR}
       clipFor={narrationClip}
       icons={ICONS}
+      welcome={welcome ? TOUR_WELCOMED : undefined}
       onStart={() => {
         resetDemo();
         setPrefValue('ds-public-lang', 'en');

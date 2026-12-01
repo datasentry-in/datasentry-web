@@ -280,11 +280,13 @@ src/modules/app/dpdp/    the DPDP product
   the target would sit under it; hidden below 1024px), after a run the ending (Replay / Done / Talk to DataSentry,
   or on to the next chapter). The step card (firma's layout): a time bar in Autopilot, the chapter above the title,
   read-aloud and close, "n of m · Skip tour", Back and the step's action or Next. State and the step clock live in
-  `state.ts` (session store, `ds-tour-v2`). A step's `act` runs through the page's own
+  `state.ts` (session store, `ds-tour-v3`). A step's `act` runs through the page's own
   handlers (`useDemoAction` in `ui/demoActions.ts`), so the tour does what a person would — never DOM-poke a page
   from the tour. It crosses the console and the public layouts: state in the session store, a `DemoTour` mounted
   **in place** (not portalled — a portal lands in the outgoing page's root on navigation) in each layout's
-  `.demo-root`. Entry: the header's Tour button, the account menu, the consent page, `?tour=<chapter>`. Narration
+  `.demo-root`. Entry: the header's Tour button, the account menu, the consent page, `?tour=<chapter>` — and a
+  browser's first visit to the console opens the start panel by itself, on Autopilot with Read aloud on (once per
+  browser: localStorage `ds-console-tour-welcomed`; the public pages never open it unasked). Narration
   copy: benefit first, then how; plain words; `spoken` only where the written form reads badly aloud. New pages a
   chapter visits need `data-tour` targets and demo actions for anything the tour does there.
 - **Narration clips** are made, not live — regenerate them after every demo change (see "Tour narration" under

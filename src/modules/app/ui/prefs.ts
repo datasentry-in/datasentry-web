@@ -68,3 +68,5 @@ export const PRESENTER = 'ds-console-presenter';
 export const SIDEBAR_COLLAPSED = 'ds-console-sidebar-collapsed';
 /** The last client opened — whose modules the sidebar shows on pages outside a client. */
 export const LAST_CLIENT = 'ds-console-last-client';
+/** Set once this browser has been offered the guided tour: a first visit to the console opens it by itself. */
+export const TOUR_WELCOMED = 'ds-console-tour-welcomed';
