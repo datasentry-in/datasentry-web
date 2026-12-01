@@ -16,6 +16,8 @@ import BulkBar, { BulkAction } from '@/modules/app/ui/BulkBar';
 import FilterBar from '@/modules/app/ui/FilterBar';
 import { useMenu, type MenuItem } from '@/modules/app/ui/Menu';
 import { useToast } from '@/modules/app/ui/Toast';
+import { liveGaps } from '@/modules/app/dpdp/flowGraph';
+import { useRegisterEdits } from '@/modules/app/dpdp/registerEdits';
 import { useListKeys } from '@/modules/app/ui/useListKeys';
 import { PriorityIcon, StatusIcon, WorkGroup, WorkList, WorkRow } from '@/modules/app/ui/WorkRow';
 import { CiteLink, Person } from '@/modules/app/ui/ui';
@@ -61,7 +63,9 @@ const GROUPINGS: Grouping<Gap>[] = [
 
 export default function FindingsList({ org }: { org: string }) {
   const d = clientData(org);
-  const GAPS = d.gaps;
+  // The report as recorded, with this session's register edits evaluated: findings a rule
+  // raised since (live), and recorded ones whose rule no longer fires (cleared).
+  const GAPS = liveGaps(d, useRegisterEdits(org));
   const OWNERS = d.owners;
   const VIEWS = viewsFor(parseDisplayDate(getOrg(org).lastReview)?.getTime() ?? 0);
   const ownerName = (role: string) => personFor(OWNERS, role).name;
@@ -148,7 +152,13 @@ export default function FindingsList({ org }: { org: string }) {
             ...statusItems([g.id]),
           ], `Actions for ${g.id}`);
         }}
-        meta={<><CiteLink provision={g.provision} /> · {g.activity}</>}
+        meta={
+          <>
+            {g.live && <span className="mr-1.5 font-medium text-[var(--ds-accent-hover)]">Raised this session ·</span>}
+            {g.cleared && <span className="mr-1.5 font-medium text-[var(--ds-ok)]">Rule no longer fires ·</span>}
+            <CiteLink provision={g.provision} /> · {g.activity}
+          </>
+        }
         actions={<RemindButton person={ownerName(g.owner)} what={`${g.id} — ${g.title}`} />}
         due={<When date={g.due} />}
         owner={personFor(OWNERS, g.owner)}
@@ -164,7 +174,7 @@ export default function FindingsList({ org }: { org: string }) {
   return (
     <>
       <FilterBar t={t} views={VIEWS} fields={FIELDS} orders={SORTS} groupings={GROUPINGS} placeholder="Search findings…" />
-      <WorkList ref={list} selecting={selected.size > 0}>
+      <WorkList ref={list} selecting={selected.size > 0} idWidth={GAPS.some((g) => g.live) ? '5.75rem' : undefined}>
         {t.groups
           ? t.groups.map((g) => (
             <WorkGroup key={g.key} title={groupTitle(g.key)} count={g.rows.length}>
@@ -219,8 +229,17 @@ export default function FindingsList({ org }: { org: string }) {
               <SheetField label="Provision"><CiteLink provision={open.provision} /></SheetField>
               <SheetField label="Activity">{open.activity}</SheetField>
               <SheetField label="Evidence">{open.basis ? <BasisTag b={open.basis} /> : <span className="text-[var(--ds-text-3)]">None yet</span>}</SheetField>
-              <SheetField label="Raised by">Rule set v1.4 · {getOrg(org).lastReview}</SheetField>
+              <SheetField label="Raised by">
+                {open.live ? 'Rule set v1.4 · this session, from a register edit' : `Rule set v1.4 · ${getOrg(org).lastReview}`}
+              </SheetField>
             </SheetDetails>
+
+            {open.cleared && (
+              <div className="ds-bar ds-bar-ok text-[13px] leading-relaxed text-[var(--ds-text-2)]">
+                The rule behind this finding no longer fires after this session&rsquo;s register edits. It closes once the client
+                confirms the change and the next walkthrough sees it.
+              </div>
+            )}
 
             <SheetSection title="Description">
               <p className="text-[14px] leading-relaxed text-[var(--ds-text-2)]">{open.detail}</p>

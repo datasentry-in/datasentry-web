@@ -12,6 +12,7 @@ import Sheet, {
   SheetActivity, SheetDetails, SheetField, SheetSection, SheetTab, StatusButton,
 } from '@/modules/app/ui/Sheet';
 import { useToast } from '@/modules/app/ui/Toast';
+import { attestTask, useTasks } from '@/modules/app/dpdp/tasksLive';
 import { StatusIcon, WorkGroup, WorkList, WorkRow } from '@/modules/app/ui/WorkRow';
 import BulkBar, { BulkAction } from '@/modules/app/ui/BulkBar';
 import FilterBar from '@/modules/app/ui/FilterBar';
@@ -103,10 +104,10 @@ function AttestForm({ task, owners: OWNERS, onAttest }: { task: FulfilmentTask; 
 
 export default function TaskBoard({ org }: { org: string }) {
   const d = clientData(org);
-  const TASKS = d.tasks;
   const OWNERS = d.owners;
   const toast = useToast();
-  const [tasks, setTasks] = useState<FulfilmentTask[]>(TASKS);
+  // The recorded tasks, the erasure tasks this session's withdrawals raised, and any attestations since.
+  const tasks = useTasks(org);
   const [openId, setOpenId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const list = useRef<HTMLUListElement>(null);
@@ -117,13 +118,7 @@ export default function TaskBoard({ org }: { org: string }) {
 
   const attest = (id: string, note: string, proof: string | null) => {
     const t = tasks.find((x) => x.id === id)!;
-    setTasks((ts) =>
-      ts.map((x) =>
-        x.id === id
-          ? { ...x, status: 'Attested', attestation: { by: `${nameOf(x)}, ${x.owner}`, at: formatIst(new Date()), note, proof } }
-          : x,
-      ),
-    );
+    attestTask(org, id, { by: `${nameOf(t)}, ${t.owner}`, at: formatIst(new Date()), note, proof });
     toast(`${id} attested`, `Recorded as attested by ${nameOf(t)} — not machine-verified. The next walkthrough looks at it on screen.`);
   };
 

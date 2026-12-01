@@ -1,6 +1,7 @@
 import { loadClient } from '@/modules/app/dpdp/routeData';
 import type { EvidenceItem } from '@/modules/app/dpdp/types';
 import ModulePending from '@/modules/app/dpdp/components/ModulePending';
+import { LANG_NAME, published } from '@/modules/app/dpdp/consent';
 
 /** A short, stable stand-in for an entry's chain hash. */
 const hashOf = (s: string) => {
@@ -23,7 +24,7 @@ export default async function Evidence({ params }: { params: Promise<{ org: stri
   if (!d.registerBuilt) return <ModulePending org={org} title="Evidence & audit pack" what="The evidence pack" />;
   const EVIDENCE_PACK = d.evidence;
   const generated = EVIDENCE_PACK.filter((e) => e.status === 'Generated').length;
-  const languages = d.privacyCentre?.languages ?? d.consent?.summary.languages ?? [];
+  const languages = d.privacyCentre?.languages ?? [...new Set((d.consent?.notices ?? []).flatMap((n) => published(n)?.languages.map((l) => LANG_NAME[l.lang]) ?? []))];
   const legitimate = d.activities.filter((a) => a.basis.startsWith('s.7(i)')).length;
   const consentBased = d.activities.filter((a) => a.basis === 'Consent').length;
   const exempt = d.activities.filter((a) => a.role === 'Exempt').length;

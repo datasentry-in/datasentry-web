@@ -3,8 +3,9 @@
 // The live app replaces this module with a real data layer; the types live in ../types.ts.
 
 import type {
-  Activity, AgendaItem, AuditEntry, CheckIn, ComplianceDoc, ConsentRow, ConsentSummary, Dsr, EvidenceItem,
-  FulfilmentTask, Gap, Incident, OrgProfile, Party, PrivacyCentre, Questionnaire, RecordComment, Transfer, Walkthrough,
+  Activity, AgendaItem, AuditEntry, CheckIn, ComplianceDoc, ConsentRecord, ConsentSummary, Dsr, EvidenceItem,
+  FulfilmentTask, Gap, Incident, Notice, NoticeItem, NoticePurpose, OrgProfile, Party, PrivacyCentre, Questionnaire,
+  RecordComment, Transfer, Walkthrough,
 } from '../types';
 
 export const CONSULTANT = {
@@ -405,24 +406,158 @@ export const INCIDENTS: Incident[] = [
 ];
 
 export const CONSENT_SUMMARY: ConsentSummary = {
+  records: 1592,
   activeCandidate: 1284,
   withdrawn: 96,
   expiredClock: 212,
   pendingErasureTasks: 18,
   employeeExceptions: 171,
-  noticeVersion: 'v3 — published 01 Oct 2026',
-  languages: ['English', 'Hindi', 'Marathi', 'Kannada'],
 };
 
-export const CONSENT_LEDGER: ConsentRow[] = [
-  { ts: '10 Oct 2026, 11:42', principal: 'Nikhil Barve', type: 'Candidate', purposes: 'Screening, BGV, Talent pool 180d', notice: 'v3', lang: 'English', action: 'Granted' },
-  { ts: '10 Oct 2026, 10:18', principal: 'Shalini Menon', type: 'Candidate', purposes: 'Screening, BGV', notice: 'v3', lang: 'Marathi', action: 'Granted' },
-  { ts: '09 Oct 2026, 17:55', principal: 'Deepa Krishnan', type: 'Candidate', purposes: 'Talent pool 180d', notice: 'v2', lang: 'English', action: 'Withdrawn' },
-  { ts: '09 Oct 2026, 16:02', principal: 'Imran Shaikh', type: 'Employee', purposes: 'Wellness programme, Photo on website', notice: 'v3', lang: 'Hindi', action: 'Granted' },
-  { ts: '09 Oct 2026, 14:30', principal: 'Anita Deshpande', type: 'Employee', purposes: 'Dependant enrolment (2 dependants)', notice: 'v3', lang: 'Marathi', action: 'Granted' },
-  { ts: '08 Oct 2026, 19:11', principal: 'Vikram Rao', type: 'Candidate', purposes: 'Screening, Share with client for staffing', notice: 'v3', lang: 'Kannada', action: 'Granted' },
-  { ts: '08 Oct 2026, 12:47', principal: 'Farah Qureshi', type: 'Candidate', purposes: 'Talent pool 180d', notice: 'v2', lang: 'English', action: 'Clock expired' },
+/** The candidate notice's items, each with its purpose (Rule 3) — shared by its versions. */
+const CANDIDATE_ITEMS: NoticeItem[] = [
+  { item: 'Full name', purpose: 'Identify you as an applicant and address you in correspondence' },
+  { item: 'Mobile number', purpose: 'Schedule interviews and send interview outcomes' },
+  { item: 'Email address', purpose: 'Send the application acknowledgement, interview invitations and the outcome' },
+  { item: 'Date of birth', purpose: 'Confirm you meet the minimum age for the role' },
+  { item: 'Current and preferred location', purpose: 'Match you to openings at our centres' },
+  { item: 'Curriculum vitae', purpose: 'Assess your experience against the role requirements' },
+  { item: 'Current and expected salary', purpose: 'Determine whether the role is within your expectation' },
+  { item: 'Notice period', purpose: 'Plan the joining date if an offer is made' },
+  { item: 'Highest qualification and institution', purpose: 'Verify eligibility and, if you are offered a role, verify your education' },
+  { item: 'Previous employer names and dates', purpose: 'Assess relevant experience and, if offered a role, verify employment' },
+  { item: 'Government ID number (PAN or Aadhaar)', purpose: 'Carry out background verification if you are offered a role' },
+  { item: 'Photograph', purpose: 'Issue an interview visitor pass at our premises' },
+  { item: 'Reference contact details', purpose: 'Contact referees you have named, only after an offer is made' },
+  { item: 'Disability or accommodation needs (optional)', purpose: 'Make reasonable adjustments to the interview process' },
 ];
+
+const TA = 'Head of Talent Acquisition';
+const SCREENING: NoticePurpose = {
+  id: 'screening', label: 'Consider my application for this role', short: 'Screening', activity: 'PA-01',
+  erase: 'application and CV', owner: TA, required: true,
+};
+const TALENT_POOL: NoticePurpose = {
+  id: 'talent-pool', label: 'Keep my details for other openings for {clock}', short: 'Talent pool {clock}', activity: 'PA-01',
+  erase: 'talent-pool record', owner: TA, required: false, clock: '180 days',
+};
+const CLIENT_SHARE: NoticePurpose = {
+  id: 'client-share', label: 'Share my profile with a named client for project staffing', short: 'Client staffing', activity: 'PA-01',
+  erase: 'profile shared for staffing', owner: TA, required: false,
+};
+const BGV: NoticePurpose = {
+  id: 'bgv', label: 'Carry out background verification through our verification partner if I am offered a role', short: 'BGV', activity: 'PA-02',
+  erase: 'background verification file', owner: TA, required: false,
+};
+
+const EMPLOYEE_ITEMS: NoticeItem[] = [
+  { item: 'Names, dates of birth and relationship of your dependants', purpose: 'Enrol them in the group health policy' },
+  { item: 'Health claims made under the policy', purpose: 'Settle claims with the insurer' },
+  { item: 'Wellness programme sign-up and attendance', purpose: 'Run the optional wellness programme' },
+  { item: 'Your photograph', purpose: 'Show you in company marketing and on the website' },
+  { item: 'Gender, disability and community, if you choose to share them', purpose: 'Report on workforce diversity, never about you individually' },
+];
+const HR = 'HR Operations Manager';
+const EMPLOYEE_PURPOSES: NoticePurpose[] = [
+  { id: 'dependants', label: 'Enrol my dependants in the group health policy', short: 'Dependant enrolment', activity: 'PA-09', erase: 'dependant enrolment records', owner: HR, required: false },
+  { id: 'wellness', label: 'Sign me up for the optional wellness programme', short: 'Wellness programme', activity: null, systems: ['Keka HR'], erase: 'wellness programme records', owner: HR, required: false },
+  { id: 'photo', label: 'Use my photograph in marketing and on the website', short: 'Photo in marketing', activity: null, systems: ['Google Drive', 'Website'], erase: 'photographs', owner: 'Marketing Lead', required: false },
+  { id: 'diversity', label: 'Include my voluntary diversity details in anonymised reporting', short: 'Diversity reporting', activity: null, systems: ['Keka HR'], erase: 'diversity details', owner: HR, required: false },
+];
+
+/**
+ * The notices Northstar publishes, newest version first. Published versions
+ * never change; each consent is pinned to the version it was given under.
+ * The candidate notice has a v4 in draft (G-01: campus hires kept 12 months).
+ * Alumni communications (PA-12) has no notice — its basis is Not determined.
+ */
+export const NOTICES: Notice[] = [
+  {
+    id: 'N-01', title: 'Notice to job applicants', audience: 'Candidates', channel: 'Hosted consent page, linked from the careers site', owner: TA,
+    versions: [
+      {
+        v: 4, status: 'Draft', at: '12 Oct 2026, 10:30', by: 'Dharita Gada',
+        note: 'Campus hires kept in the talent pool for 12 months, as agreed on G-01',
+        items: CANDIDATE_ITEMS,
+        purposes: [SCREENING, { ...TALENT_POOL, label: 'Keep my details for other openings for {clock}, or 12 months if I applied through a campus drive' }, CLIENT_SHARE, BGV],
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }, { lang: 'mr', reviewed: true }, { lang: 'kn', reviewed: false }],
+      },
+      {
+        v: 3, status: 'Published', at: '01 Oct 2026, 09:00', by: 'Dharita Gada', approver: 'Ritu Sharma',
+        note: 'Itemised per Rule 3 — 14 items, each with its purpose; client staffing made a separate choice; Kannada added',
+        items: CANDIDATE_ITEMS, purposes: [SCREENING, TALENT_POOL, CLIENT_SHARE, BGV],
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }, { lang: 'mr', reviewed: true }, { lang: 'kn', reviewed: false }],
+      },
+      {
+        v: 2, status: 'Superseded', at: '14 Jun 2026, 11:15', by: 'Dharita Gada', approver: 'Ritu Sharma',
+        note: 'Talent pool and background verification split out as separate choices; Hindi and Marathi added',
+        items: CANDIDATE_ITEMS.slice(0, 11), purposes: [SCREENING, TALENT_POOL, BGV],
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }, { lang: 'mr', reviewed: true }],
+      },
+      {
+        v: 1, status: 'Superseded', at: '03 Mar 2025, 16:40', by: 'Northstar HR', approver: 'Ritu Sharma',
+        note: 'First notice — one consent for the whole application',
+        items: CANDIDATE_ITEMS.slice(0, 6), purposes: [{ ...SCREENING, label: 'Process my application' }],
+        languages: [{ lang: 'en', reviewed: true }],
+      },
+    ],
+  },
+  {
+    id: 'N-02', title: 'Notice to employees — optional programmes', audience: 'Employees', channel: 'Employee self-service — at onboarding, renewed each year', owner: HR,
+    versions: [
+      {
+        v: 2, status: 'Published', at: '01 Oct 2026, 09:30', by: 'Dharita Gada', approver: 'Meera Joshi',
+        note: 'Diversity reporting added; each programme a separate choice; guardian attestation for dependants under 18 (s.9)',
+        items: EMPLOYEE_ITEMS, purposes: EMPLOYEE_PURPOSES,
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }, { lang: 'mr', reviewed: true }],
+      },
+      {
+        v: 1, status: 'Superseded', at: '02 Apr 2026, 14:00', by: 'Northstar HR', approver: 'Meera Joshi',
+        note: 'Dependant enrolment, wellness and photographs',
+        items: EMPLOYEE_ITEMS.slice(0, 4), purposes: EMPLOYEE_PURPOSES.slice(0, 3),
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }],
+      },
+    ],
+  },
+  {
+    id: 'N-03', title: 'Notice to people who contact us through the website', audience: 'Prospects', channel: 'Website enquiry form', owner: 'Marketing Lead',
+    versions: [
+      {
+        v: 1, status: 'Published', at: '20 Sep 2026, 12:00', by: 'Dharita Gada', approver: 'Farhan Qureshi',
+        note: 'First notice for website enquiries',
+        items: [
+          { item: 'Name', purpose: 'Address you in our reply' },
+          { item: 'Work email', purpose: 'Reply to your enquiry' },
+          { item: 'Company', purpose: 'Understand what you need' },
+          { item: 'Phone number (optional)', purpose: 'Call you back if you ask us to' },
+          { item: 'Your message', purpose: 'Answer your question' },
+        ],
+        purposes: [{ id: 'enquiry', label: 'Reply to my enquiry and send me the information I ask for', short: 'Enquiry follow-up', activity: 'PA-18', erase: 'enquiry record', owner: 'Marketing Lead', required: true }],
+        languages: [{ lang: 'en', reviewed: true }],
+      },
+    ],
+  },
+];
+
+/**
+ * The latest ledger entries, newest first (the hashes are chained in
+ * mock/clients.ts). Contacts use example.com — the people are illustrative.
+ */
+export const CONSENT_LEDGER: Omit<ConsentRecord, 'prev' | 'hash'>[] = [
+  { id: 'CR-1592', at: '10 Oct 2026, 11:42', principal: 'Nikhil Barve', contact: 'nikhil.barve@example.com', type: 'Candidate', notice: 'N-01', version: 3, purposes: ['screening', 'talent-pool', 'bgv'], lang: 'en', action: 'Granted', channel: 'Careers page', ip: '49.36.112.18', agent: 'Chrome 129 · Android' },
+  { id: 'CR-1591', at: '10 Oct 2026, 10:18', principal: 'Shalini Menon', contact: 'shalini.menon@example.com', type: 'Candidate', notice: 'N-01', version: 3, purposes: ['screening', 'bgv'], lang: 'mr', action: 'Granted', channel: 'Careers page', ip: '106.51.74.203', agent: 'Safari 18 · iPhone' },
+  { id: 'CR-1590', at: '09 Oct 2026, 17:55', principal: 'Deepa Krishnan', contact: 'deepa.krishnan@example.com', type: 'Candidate', notice: 'N-01', version: 2, purposes: ['talent-pool'], lang: 'en', action: 'Withdrawn', channel: 'Privacy centre', ip: '157.48.9.66', agent: 'Chrome 129 · Windows', raised: 'CW-0412' },
+  { id: 'CR-1589', at: '09 Oct 2026, 16:02', principal: 'Imran Shaikh', contact: 'NB-10233', type: 'Employee', notice: 'N-02', version: 2, purposes: ['wellness', 'photo'], lang: 'hi', action: 'Granted', channel: 'Employee self-service', ip: '10.20.4.117', agent: 'Edge 129 · Windows' },
+  { id: 'CR-1588', at: '09 Oct 2026, 14:30', principal: 'Anita Deshpande', contact: 'NB-10187', type: 'Employee', notice: 'N-02', version: 2, purposes: ['dependants'], lang: 'mr', action: 'Granted', channel: 'Employee self-service', ip: '10.20.4.92', agent: 'Chrome 129 · Windows', guardian: { minors: ['Aarohi Deshpande, 9', 'Vedant Deshpande, 6'], attested: true } },
+  { id: 'CR-1587', at: '08 Oct 2026, 19:11', principal: 'Vikram Rao', contact: 'vikram.rao@example.com', type: 'Candidate', notice: 'N-01', version: 3, purposes: ['screening', 'client-share'], lang: 'kn', action: 'Granted', channel: 'Careers page', ip: '223.186.40.7', agent: 'Chrome 129 · Android' },
+  { id: 'CR-1586', at: '08 Oct 2026, 12:47', principal: 'Farah Qureshi', contact: 'farah.qureshi@example.com', type: 'Candidate', notice: 'N-01', version: 2, purposes: ['talent-pool'], lang: 'en', action: 'Expired', channel: 'Retention clock', ip: null, agent: null, raised: 'RX-2026-10' },
+  { id: 'CR-1585', at: '07 Oct 2026, 15:20', principal: 'Rahul Sinha', contact: 'rahul.sinha@example.com', type: 'Prospect', notice: 'N-03', version: 1, purposes: ['enquiry'], lang: 'en', action: 'Granted', channel: 'Website form', ip: '182.73.11.150', agent: 'Firefox 131 · macOS' },
+  { id: 'CR-1584', at: '06 Oct 2026, 09:05', principal: 'Pooja Iyer', contact: 'pooja.iyer@example.com', type: 'Candidate', notice: 'N-01', version: 3, purposes: ['screening', 'talent-pool'], lang: 'hi', action: 'Granted', channel: 'Careers page', ip: '49.205.88.31', agent: 'Chrome 129 · Android' },
+  { id: 'CR-1583', at: '03 Oct 2026, 18:40', principal: 'Sanjay Patil', contact: 'sanjay.patil@example.com', type: 'Candidate', notice: 'N-01', version: 3, purposes: ['screening', 'talent-pool', 'client-share', 'bgv'], lang: 'mr', action: 'Granted', channel: 'Careers page', ip: '117.99.23.64', agent: 'Samsung Internet 26 · Android' },
+];
+
+/** What the oldest listed record chains back to — the 1,582 records before it. */
+export const CONSENT_ANCHOR = 'Northstar consent ledger · records CR-0001 to CR-1582 · sealed 02 Oct 2026';
 
 export const EVIDENCE_PACK: EvidenceItem[] = [
   { name: 'Record of Processing Activities', status: 'Generated', detail: '19 activities, RoPA v4', ts: '08 Oct 2026' },

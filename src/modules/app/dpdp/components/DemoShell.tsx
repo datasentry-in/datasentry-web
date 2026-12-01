@@ -16,9 +16,11 @@ import Shortcuts from './Shortcuts';
 import Sidebar from './Sidebar';
 import { LAST_CLIENT, SIDEBAR_COLLAPSED, setPrefValue, usePref, usePrefValue } from '@/modules/app/ui/prefs';
 import HeaderAlerts from './HeaderAlerts';
+import DemoTour, { TourButton } from './DemoTour';
 import SignIn from './SignIn';
 import { useUnreadInbox } from '@/modules/app/dpdp/inbox';
 import { assignedAt } from '@/modules/app/dpdp/assigned';
+import { isOpen, useTasks } from '@/modules/app/dpdp/tasksLive';
 
 /**
  * The demo starts at sign-in once per browser session, so a walkthrough opens
@@ -54,10 +56,9 @@ const writeSession = (on: boolean) => {
 /** The prerendered HTML cannot know the session, so it renders neither screen. */
 const serverSnapshot = () => null;
 
-/** Badges beside a nav item: what needs attention there. */
-const countsFor = (slug: string, now: number | null): Record<string, string> => {
+/** Badges beside a nav item: what needs attention there. `open` counts tasks with this session's withdrawals and attestations. */
+const countsFor = (slug: string, now: number | null, open: number): Record<string, string> => {
   const d = clientData(slug);
-  const open = d.tasks.filter((t) => t.status === 'Open' || t.status === 'Overdue').length;
   const late = lateRequests(d.dsrs, d.privacyCentre?.responseDays ?? 30, now).length;
   const c: Record<string, string> = {};
   if (open) c.tasks = String(open);
@@ -105,6 +106,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
   // of the last client opened, so the rail never changes shape.
   const remembered = usePrefValue(LAST_CLIENT, ORGS[0].slug);
   const modulesOrg = org?.slug ?? (ORGS.some((o) => o.slug === remembered) ? remembered : ORGS[0].slug);
+  const openTasks = useTasks(modulesOrg).filter(isOpen).length;
   const inClient = org?.slug ?? null;
   useEffect(() => {
     if (inClient) setPrefValue(LAST_CLIENT, inClient);
@@ -118,6 +120,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
     <div className="demo-root flex min-h-screen flex-col">
     <ToastProvider>
       <Shortcuts org={org?.slug ?? null} />
+      <DemoTour />
       {/* Top bar: product, the client you are in, then quick access and alerts. */}
       <header className="sticky top-0 z-40 h-14 border-b border-[var(--ds-border)] bg-[rgba(255,255,255,0.86)] backdrop-blur-md">
         <div className="flex h-full items-center gap-2 pr-4 lg:pr-5">
@@ -135,6 +138,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <TourButton />
             <CommandPalette org={org?.slug ?? null} />
             <HeaderAlerts />
             <span className="mx-1 hidden h-5 w-px bg-[var(--ds-border)] sm:block" aria-hidden />
@@ -162,7 +166,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
           activeSeg={org ? activeSeg : null}
           activeWork={org ? null : parts[0] ?? null}
           counts={{
-            ...countsFor(modulesOrg, now),
+            ...countsFor(modulesOrg, now, openTasks),
             ...(unread ? { inbox: String(unread) } : {}),
             // Assigned work is a list, not a backlog to count: only what is late is called out.
             ...(late ? { assigned: `${late} late` } : {}),

@@ -5,8 +5,9 @@
  * Illustrative only; a live app replaces this module with a data layer.
  */
 import type {
-  Activity, CheckIn, ClientData, Dsr, FulfilmentTask, Gap, Incident, Party, Transfer,
+  Activity, CheckIn, ClientData, ConsentRecord, Dsr, FulfilmentTask, Gap, Incident, Notice, NoticeItem, NoticePurpose, Party, Transfer,
 } from '../types';
+import { chain, fingerprint, seal } from '../consent';
 
 const OWNERS: Record<string, string> = {
   'People Operations Lead': 'Sravani Reddy',
@@ -274,6 +275,64 @@ const DSR_0012 = { kind: 'Request' as const, ref: 'DSR-2026-0012', label: 'Acces
 const DSR_0011 = { kind: 'Request' as const, ref: 'DSR-2026-0011', label: 'Erasure · Sai Teja Mudiraj, candidate' };
 const EXPIRY = { kind: 'Retention expiry' as const, ref: 'RX-2026-09', label: '41 candidates past the 12-month talent pool' };
 
+const CANDIDATE_ITEMS: NoticeItem[] = [
+  { item: 'Full name', purpose: 'Identify you as an applicant and address you in correspondence' },
+  { item: 'Mobile number', purpose: 'Schedule interviews and send interview outcomes' },
+  { item: 'Email address', purpose: 'Send the application acknowledgement, interview invitations and the outcome' },
+  { item: 'Date of birth', purpose: 'Confirm you meet the minimum age for the role' },
+  { item: 'Current and preferred location', purpose: 'Match you to openings at our centres' },
+  { item: 'Curriculum vitae', purpose: 'Assess your experience against the role requirements' },
+  { item: 'Current and expected salary', purpose: 'Determine whether the role is within your expectation' },
+  { item: 'Notice period', purpose: 'Plan the joining date if an offer is made' },
+  { item: 'Highest qualification and institution', purpose: 'Verify eligibility and, if you are offered a role, verify your education' },
+  { item: 'Previous employer names and dates', purpose: 'Assess relevant experience and, if offered a role, verify employment' },
+  { item: 'Government ID number (PAN or Aadhaar)', purpose: 'Carry out background verification if you are offered a role' },
+  { item: 'Disability or accommodation needs (optional)', purpose: 'Make reasonable adjustments to the interview process' },
+];
+const TA = 'Talent Acquisition Lead';
+const SCREENING: NoticePurpose = { id: 'screening', label: 'Consider my application for this role', short: 'Screening', activity: 'PA-01', erase: 'application and CV', owner: TA, required: true };
+const TALENT_POOL: NoticePurpose = { id: 'talent-pool', label: 'Keep my details for other openings for {clock}', short: 'Talent pool {clock}', activity: 'PA-01', erase: 'talent-pool record', owner: TA, required: false, clock: '6 months' };
+const BGV: NoticePurpose = { id: 'bgv', label: 'Carry out background verification through our verification partner if I am offered a role', short: 'BGV', activity: 'PA-02', erase: 'background verification file', owner: TA, required: false };
+const CANDIDATE_LANGS = [{ lang: 'en' as const, reviewed: true }, { lang: 'te' as const, reviewed: false }, { lang: 'hi' as const, reviewed: true }];
+
+/** Notice v2 says six months; the purge rule keeps twelve (G-03) — v3, in draft, says twelve. */
+const NOTICES: Notice[] = [
+  {
+    id: 'N-01', title: 'Notice to job applicants', audience: 'Candidates', channel: 'Hosted consent page, linked from the careers site', owner: TA,
+    versions: [
+      { v: 3, status: 'Draft', at: '03 Oct 2026, 09:50', by: 'Dharita Gada', note: 'Talent pool 12 months, matching the Freshteam purge rule (G-03)', items: CANDIDATE_ITEMS, purposes: [SCREENING, { ...TALENT_POOL, clock: '12 months' }, BGV], languages: CANDIDATE_LANGS },
+      { v: 2, status: 'Published', at: '12 Sep 2026, 10:00', by: 'Dharita Gada', approver: 'Karthik Varma', note: 'Itemised per Rule 3; Telugu and Hindi added', items: CANDIDATE_ITEMS, purposes: [SCREENING, TALENT_POOL, BGV], languages: CANDIDATE_LANGS },
+      { v: 1, status: 'Superseded', at: '20 Jun 2026, 15:30', by: 'Quadrant People Ops', approver: 'Karthik Varma', note: 'First notice', items: CANDIDATE_ITEMS.slice(0, 6), purposes: [SCREENING, TALENT_POOL], languages: [{ lang: 'en', reviewed: true }] },
+    ],
+  },
+  {
+    id: 'N-02', title: 'Notice to employees — optional programmes', audience: 'Employees', channel: 'Employee self-service — at onboarding, renewed each year', owner: 'People Operations Lead',
+    versions: [
+      {
+        v: 1, status: 'Published', at: '12 Sep 2026, 10:30', by: 'Dharita Gada', approver: 'Sravani Reddy', note: 'Dependant enrolment and photographs in pitch decks, each a separate choice',
+        items: [
+          { item: 'Names, dates of birth and relationship of your dependants', purpose: 'Enrol them in the group health policy' },
+          { item: 'Health claims made under the policy', purpose: 'Settle claims with the insurer' },
+          { item: 'Your photograph', purpose: 'Show our annotation teams in client pitch decks' },
+        ],
+        purposes: [
+          { id: 'dependants', label: 'Enrol my dependants in the group health policy', short: 'Dependant enrolment', activity: 'PA-08', erase: 'dependant enrolment records', owner: 'People Operations Lead', required: false },
+          { id: 'photo', label: 'Use my photograph in client pitch decks', short: 'Photo in pitch decks', activity: null, systems: ['Google Drive'], erase: 'photographs', owner: 'Delivery Head', required: false },
+        ],
+        languages: [{ lang: 'en', reviewed: true }, { lang: 'hi', reviewed: true }],
+      },
+    ],
+  },
+];
+
+const LEDGER: Omit<ConsentRecord, 'prev' | 'hash'>[] = [
+  { id: 'CR-0447', at: '10 Oct 2026, 15:26', principal: 'Manasa Gorantla', contact: 'manasa.gorantla@example.com', type: 'Candidate', notice: 'N-01', version: 2, purposes: ['screening', 'talent-pool', 'bgv'], lang: 'te', action: 'Granted', channel: 'Careers page', ip: '49.206.12.77', agent: 'Chrome 129 · Android' },
+  { id: 'CR-0446', at: '10 Oct 2026, 11:08', principal: 'Rahul Yadav', contact: 'rahul.yadav@example.com', type: 'Candidate', notice: 'N-01', version: 2, purposes: ['screening', 'bgv'], lang: 'hi', action: 'Granted', channel: 'Careers page', ip: '103.211.18.40', agent: 'Chrome 129 · Windows' },
+  { id: 'CR-0445', at: '09 Oct 2026, 18:44', principal: 'Shaik Imran', contact: 'shaik.imran@example.com', type: 'Candidate', notice: 'N-01', version: 2, purposes: ['talent-pool'], lang: 'en', action: 'Withdrawn', channel: 'Privacy centre', ip: '183.82.97.5', agent: 'Safari 18 · iPhone' },
+  { id: 'CR-0444', at: '08 Oct 2026, 12:02', principal: 'Pooja Nallamothu', contact: 'QA-2041', type: 'Employee', notice: 'N-02', version: 1, purposes: ['dependants'], lang: 'hi', action: 'Granted', channel: 'Employee self-service', ip: '10.8.1.64', agent: 'Chrome 129 · Windows', guardian: { minors: ['Charan Nallamothu, 11', 'Sri Nallamothu, 7'], attested: true } },
+  { id: 'CR-0443', at: '01 Oct 2026, 00:05', principal: 'Vamshi Krishna', contact: 'vamshi.krishna@example.com', type: 'Candidate', notice: 'N-01', version: 1, purposes: ['talent-pool'], lang: 'en', action: 'Expired', channel: 'Retention clock', ip: null, agent: null, raised: 'RX-2026-09' },
+];
+
 const TASKS: FulfilmentTask[] = [
   { id: 'T-034', source: DSR_0012, system: 'Darwinbox', action: 'List the personnel-file contents and categories held, for the access response', owner: 'People Operations Lead', due: '28 Oct 2026', status: 'Open' },
   { id: 'T-033', source: G01, system: 'ManageEngine Endpoint Central', action: 'Block USB storage and browser downloads on all 62 annotation workstations', owner: 'IT & Security Lead', due: '20 Oct 2026', status: 'Attested',
@@ -408,28 +467,10 @@ export const QUADRANT: ClientData = {
   ],
   boardIntimation: null,
   consent: {
-    summary: {
-      activeCandidate: 382,
-      withdrawn: 17,
-      expiredClock: 41,
-      pendingErasureTasks: 0,
-      employeeExceptions: 64,
-      noticeVersion: 'v2 — published 12 Sep 2026',
-      languages: ['English', 'Telugu', 'Hindi'],
-    },
-    ledger: [
-      { ts: '10 Oct 2026, 15:26', principal: 'Manasa Gorantla', type: 'Candidate', purposes: 'Screening, BGV, Talent pool 12m', notice: 'v2', lang: 'Telugu', action: 'Granted' },
-      { ts: '10 Oct 2026, 11:08', principal: 'Rahul Yadav', type: 'Candidate', purposes: 'Screening, BGV', notice: 'v2', lang: 'Hindi', action: 'Granted' },
-      { ts: '09 Oct 2026, 18:44', principal: 'Shaik Imran', type: 'Candidate', purposes: 'Talent pool 12m', notice: 'v2', lang: 'English', action: 'Withdrawn' },
-      { ts: '08 Oct 2026, 12:02', principal: 'Pooja Nallamothu', type: 'Employee', purposes: 'Dependant enrolment (3 dependants)', notice: 'v2', lang: 'Telugu', action: 'Granted' },
-      { ts: '01 Oct 2026, 00:05', principal: 'Vamshi Krishna', type: 'Candidate', purposes: 'Talent pool 12m', notice: 'v1', lang: 'English', action: 'Clock expired' },
-    ],
-    employeeConsentPurposes: [
-      'Candidate screening and background verification',
-      'Dependant enrolment in the group policy, including 23 minors',
-      'Annotator photographs in client pitch decks',
-      'Referral bonus contact with referred friends',
-    ],
+    summary: { records: 447, activeCandidate: 382, withdrawn: 17, expiredClock: 41, pendingErasureTasks: 0, employeeExceptions: 64 },
+    notices: seal(NOTICES),
+    ledger: chain(LEDGER, fingerprint('Quadrant consent ledger · records CR-0001 to CR-0442 · sealed 30 Sep 2026')),
+    anchor: fingerprint('Quadrant consent ledger · records CR-0001 to CR-0442 · sealed 30 Sep 2026'),
   },
   progress: [
     { module: 'Scope & role register', seg: 'ropa', pct: 96, note: '14 activities mapped, RoPA v6 confirmed' },
