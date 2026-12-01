@@ -2,7 +2,7 @@
 
 import { useClosable } from '@/modules/app/ui/useClosable';
 import { currentUser, lastSignIn } from '@/modules/app/dpdp/mock/clients';
-import { PRESENTER, setPref, usePref } from '@/modules/app/ui/prefs';
+import { PRESENTER, setPref, usePresenter } from '@/modules/app/ui/prefs';
 import { openTour } from '@/modules/app/ui/tour/Tour';
 import { resetDemo } from '@/modules/app/dpdp/demoState';
 
@@ -10,7 +10,7 @@ import { resetDemo } from '@/modules/app/dpdp/demoState';
 export default function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
   const menu = useClosable();
   const { open, close } = menu;
-  const presenter = usePref(PRESENTER, true);
+  const presenter = usePresenter();
   return (
     <>
       <div className="hidden text-right xl:block">

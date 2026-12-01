@@ -202,8 +202,9 @@ src/modules/app/dpdp/    the DPDP product
 - **Show change, not just status**: `TrendChart` for the score at each review (time-scaled, month labels, values on hover), `SlaBar` for a request's
   response window, the draining bar in `Countdown`. Values the browser fills in show a `Skeleton`
   until mounted.
-- **Presenter mode** (account menu; `ui/prefs.ts`, `PRESENTER`) shows or hides every `DemoNote`.
-  Design notes are for walkthroughs; a client demo runs with them off.
+- **Presenter mode** (account menu; `ui/prefs.ts`, `PRESENTER`, read through `usePresenter()`) shows or hides every
+  `DemoNote` and presenter-only detail (e.g. the model behind the question engine). **Off by default**: design notes
+  are for walkthroughs; a visitor or client sees the product without them.
 - **Comments** (`Discussion.tsx`, `COMMENTS`/`PEOPLE` in mock) sit on records — side panels and
   documents — with @mentions and a per-comment *Internal* / *Shared with client* switch.
 - **Documents are pages** (`DocumentPage.tsx`): properties, sections with provenance (editing an
@@ -270,15 +271,17 @@ src/modules/app/dpdp/    the DPDP product
   chapters walking a firm from first interview to compliance file and the consultant's cross-client view, opening
   on a scene-setting card and closing on what the programme covers. Every sidebar item is in it — keep it that
   way when the sidebar changes. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
-  SVG-dimmed spotlight (firma's 45%), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
+  SVG-dimmed spotlight (22% — light, so the page stays the subject), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
   in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
   step has no clip; one clip plays at a time, page-wide). Two modes, Autopilot (plays itself) and Guided (you click
   Next); the start panel opens on Autopilot every time. **One panel in the
-  bottom-right corner, frosted** (`TourPanel.tsx`): before a run the start (mode cards, Read aloud, Resume, every
-  chapter with its icon, length and seen-ring), during a run the outline (n of N, mode pill + Pause, run progress,
-  chapters with the current one open to its steps; rings fill on the step clock, ticks once seen; folds itself when
-  the target would sit under it; hidden below 1024px), after a run the ending (Replay / Done / Talk to DataSentry,
-  or on to the next chapter). The step card (firma's layout): a time bar in Autopilot, the chapter above the title,
+  bottom-right corner, frosted** (`TourPanel.tsx`): before a run the start (small: an Autopilot / Guided switch and
+  Read aloud, Resume, and every chapter — icon, length, seen-ring — folded behind "Or pick a chapter"; no blur on the
+  page), during a run the outline (starts folded to its head — the page is the subject: the chapter, then
+  "n of N · ~X min left" counted over the whole run, the same line opened; opened: mode pill +
+  Pause, run progress, chapters with the current one open to its steps; rings fill on the step clock, ticks once
+  seen; folds itself when the target would sit under it; hidden below 1024px), after a run the ending (Replay / Done / Talk to DataSentry,
+  or on to the next chapter). The step card (firma's layout, 288px, 13/12px type): a time bar in Autopilot, the chapter above the title,
   read-aloud and close, "n of m · Skip tour", Back and the step's action or Next. State and the step clock live in
   `state.ts` (session store, `ds-tour-v3`). A step's `act` runs through the page's own
   handlers (`useDemoAction` in `ui/demoActions.ts`), so the tour does what a person would — never DOM-poke a page
@@ -291,11 +294,16 @@ src/modules/app/dpdp/    the DPDP product
   chapter visits need `data-tour` targets and demo actions for anything the tour does there.
 - **Narration clips** are made, not live — regenerate them after every demo change (see "Tour narration" under
   Commands). The generator reads the cards through `export-text.mjs`, so the voice always says what the card
-  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much). One pinned
-  pronunciation in `PRONOUNCE`: `live` as in "live TV" (Kokoro read "runs the interview live" as the verb). A pin
-  applies to the word on every card, so write around a word used the other way; a clip's fingerprint counts only
-  the pins its text uses, so a new pin remakes just the clips that say it. Listen for words like it (heteronyms:
-  read, record, lead) when a card changes.
+  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much). Pinned
+  pronunciations in `PRONOUNCE`: `live` as in "live TV", `lives` as in "lives in town", `read` present tense,
+  `close` the verb — each one Kokoro got wrong on a card. A pin applies to the word on every card, so write around a
+  word used the other way; a clip's fingerprint counts only the pins its text uses, so a new pin remakes just the
+  clips that say it. When a card changes, check the heteronyms (read, record, lead, close, live, use, separate):
+  Kokoro's G2P (`KPipeline(lang_code='a', model=False)`) shows each word's phonemes without synthesising, and
+  `speakable` must leave no brackets in the spoken text (`s.17(1)(d)` → "section 17, sub-section 1, clause d").
+  **Clips start at once**: encoded faststart (index first), addressed by hash (`?v=`) and served
+  `immutable`, and the tour fetches each step's clip while its page gets ready, plus the next one
+  (`preloadClip`) — a clip the CDN edge hasn't cached (any, after a deploy) otherwise costs most of a second.
 - **The tour answers the interview itself.** The discovery chapter fills Meridian's sample answers
   (`SAMPLE_ANSWERS`, `SAMPLE_SECTION2`, `SAMPLE_SECTION3` in `mock/interview.ts`) as each card comes up — typed,
   ticked, then one answer at a time so the draft builds while the card is read. A visitor never types; the card's
@@ -354,6 +362,10 @@ src/modules/app/dpdp/    the DPDP product
   what still applies (s.8(1) accountability, s.8(5) security safeguards); the firm's own employees, candidates and
   vendors are never exempt, so an exemption answer never prunes HR branches; every multi-select has "Don't know",
   which is recorded as a **gap** (its own rule kind), never as a No. Security safeguards are s.8(5), not s.8(4).
+  **Each question reads like a form**: the question and its answer, nothing else in the way. Why it is asked, the
+  register field it fills, its provision and its source sit behind a "Why?" toggle; what changes the answer's meaning
+  stays in view (the answer that raised it, an exemption's limits). "Don't know" has a dashed edge (it is not one of
+  the answers) and says what it records once picked. Section counts live on the rail, not again on each section.
   A sticky, carousel-style section rail tracks the interview (one segment per section, filling as answers come
   in, the section in view highlighted, click or arrows to move; pages mark such bars `data-tour-sticky` so the tour
   scrolls clear of them). The register draft builds live as answers come in; "Send the draft to the register" (`draftRegister` → the

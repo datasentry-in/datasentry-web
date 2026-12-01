@@ -59,12 +59,14 @@ def spoken_text() -> dict:
 
 
 def encode(audio: np.ndarray, target: Path) -> None:
-    """AAC at 64 kbps, evened to one speech loudness so no clip is louder than the next."""
+    """AAC at 64 kbps, evened to one speech loudness so no clip is louder than the next — with the index
+    (moov) at the front ("faststart"), so a browser can start playing from the first bytes instead of
+    fetching the end of the file first."""
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         sf.write(wav.name, audio, RATE)
         subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error", "-i", wav.name, "-af", "loudnorm=I=-18:TP=-1.5:LRA=11",
-             "-ar", str(RATE), "-ac", "1", "-c:a", "aac", "-b:a", "64k", str(target)],
+             "-ar", str(RATE), "-ac", "1", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(target)],
             check=True,
         )
 

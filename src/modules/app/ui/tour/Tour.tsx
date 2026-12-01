@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { runDemoAction } from '../demoActions';
-import { useNarrator, type Clip } from './narration';
+import { preloadClip, useNarrator, type Clip } from './narration';
 import { revealTimes } from './readAlong';
 import { CARD_GLASS, EDGE, OUTLINE_WIDTH, TourCorner, TourStart } from './TourPanel';
 import {
@@ -124,7 +124,9 @@ export default function Tour({
     if (fresh) onStart?.();
     setClock(0);
     setTour((s) => ({
-      open: 'run', chapters: ids, index, paused: false, resume: null, focus: null, folded: false,
+      open: 'run', chapters: ids, index, paused: false, resume: null, focus: null,
+      // The outline starts folded to its head: the page is what's being shown. A click opens it.
+      folded: true,
       // The whole tour from the top clears the checks; one chapter keeps what has been seen.
       seen: fresh && ids.length > 1 && index === 0 ? {} : s.seen,
     }));
@@ -139,7 +141,7 @@ export default function Tour({
     <>
       {/* A new run (another chapter picked mid-run) starts its step afresh, even at the same index: go to its page first. */}
       {!ending && <Runner key={chosen} steps={steps} state={state} clipFor={clipFor} />}
-      <TourCorner chapters={chapters} icons={icons} steps={steps} state={state} start={start} target={ending ? undefined : step.target} ending={ending} />
+      <TourCorner chapters={chapters} icons={icons} steps={steps} state={state} start={start} target={ending ? undefined : step.target} ending={ending} clipFor={clipFor} />
     </>
   );
 }
@@ -202,6 +204,13 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
     // Runs when the step changes, and on mounting — the layout on screen after a page change picks the step up.
     // Not on every navigation: a viewer clicking around mid-step is not pulled back.
   }, [state.index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch this step's narration while the page gets ready, and the next step's while this one plays,
+  // so each card's voice starts as the card shows.
+  useEffect(() => {
+    if (!state.voice || !clipFor) return;
+    for (const s of steps.slice(state.index, state.index + 2)) preloadClip(clipFor(s.chapter.id, s.n, s));
+  }, [state.index, state.voice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Count the step as seen once it's on screen — the outline's rings and checks.
   useEffect(() => {
@@ -286,14 +295,14 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
   return (
     <>
       <svg aria-hidden className="pointer-events-none fixed inset-0 z-[90] h-full w-full">
-        <path ref={dim} fill="rgba(15,15,15,0.45)" fillRule="evenodd" />
+        <path ref={dim} fill="rgba(15,15,15,0.22)" fillRule="evenodd" />
       </svg>
       <div ref={hole} aria-hidden className="pointer-events-none fixed z-[90] rounded-lg outline outline-2 outline-offset-2 outline-[var(--ds-brand)]" />
       <div
         ref={card}
         role="dialog"
         aria-label={`Guided tour — ${step.title}`}
-        className={`${CARD_GLASS} ds-pop fixed z-[92] w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl p-4 text-left`}
+        className={`${CARD_GLASS} ds-pop fixed z-[92] w-[288px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl px-3.5 py-3 text-left`}
       >
         {/* Autopilot: this step's time, running; grey while held */}
         {auto && <StepBar paused={state.paused} />}
@@ -301,7 +310,7 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <p className="mb-0.5 truncate text-[11px] text-[var(--ds-text-3)]">{step.chapter.title}</p>
-            <h3 className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-[var(--ds-text)]">{step.title}</h3>
+            <h3 className="text-[13px] font-semibold leading-snug tracking-[-0.01em] text-[var(--ds-text)]">{step.title}</h3>
           </div>
           <button
             type="button"
@@ -329,7 +338,7 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
           </button>
         </div>
 
-        <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ds-text-2)]">
+        <p className="mt-1 text-[12px] leading-relaxed text-[var(--ds-text-2)]">
           {words.map((tok, i) => {
             if (/^\s+$/.test(tok)) return tok;
             const said = !revealing || (times?.[w++] ?? 0) <= voice.time + 0.05;
@@ -348,7 +357,7 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
         )}
 
         {/* One row; when the step's action is long, its buttons move to a row of their own, right-aligned. */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           {step.of > 1 && <span className="whitespace-nowrap text-[11px] tabular-nums text-[var(--ds-text-3)]">{step.n + 1} of {step.of}</span>}
           <button type="button" onClick={leaveTour} className="whitespace-nowrap text-[11px] text-[var(--ds-text-3)] underline-offset-2 transition-colors hover:text-[var(--ds-text-2)] hover:underline">
             {state.chapters.length > 1 ? 'Skip tour' : 'Skip'}

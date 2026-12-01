@@ -19,7 +19,7 @@ import {
 /** The panel's glass: mostly opaque white over a blur of the page, with a faint edge. */
 export const GLASS = 'border border-white/70 bg-white/90 ring-1 ring-black/[0.06] backdrop-blur-xl backdrop-saturate-150 shadow-[var(--ds-shadow-md)]';
 /** The step card's glass, nearly opaque, so only the white stands between the copy and the page. */
-export const CARD_GLASS = 'border border-white/70 bg-white/[0.97] ring-1 ring-black/[0.06] backdrop-blur-xl shadow-[0_12px_36px_rgba(14,15,17,0.16)]';
+export const CARD_GLASS = 'border border-white/70 bg-white/[0.97] ring-1 ring-black/[0.06] backdrop-blur-xl shadow-[0_8px_24px_rgba(14,15,17,0.12)]';
 const ICON_BUTTON =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ds-text-3)] transition-colors hover:bg-black/5 hover:text-[var(--ds-text)]';
 const BUTTON = 'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12px] font-medium transition-colors';
@@ -131,10 +131,10 @@ function PanelHead({ title, caption, children }: { title: ReactNode; caption?: R
   );
 }
 
-/** The modes as radio cards, each saying what happens; the chosen one tinted, with a round check. */
-function ModeCards({ value }: { value: TourMode }) {
+/** The modes as one small segmented switch; what each does on hover. */
+function ModeSwitch({ value }: { value: TourMode }) {
   return (
-    <div role="radiogroup" aria-label="How the tour plays" className="grid grid-cols-2 gap-1.5">
+    <div role="radiogroup" aria-label="How the tour plays" className="inline-flex shrink-0 rounded-md bg-black/[0.05] p-0.5">
       {MODES.map((m) => {
         const on = value === m.id;
         return (
@@ -143,15 +143,14 @@ function ModeCards({ value }: { value: TourMode }) {
             type="button"
             role="radio"
             aria-checked={on}
+            title={m.short}
             onClick={() => setTour({ mode: m.id })}
-            className={`relative flex min-w-0 flex-col items-start gap-1 rounded-md border px-2.5 pb-2 pt-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ds-accent-weak)] ${
-              on ? 'border-[var(--ds-accent)] bg-[var(--ds-accent-weak)]' : 'border-[var(--ds-border)] bg-white/60 hover:border-[var(--ds-border-strong)]'
+            className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded px-2 text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ds-accent-weak)] ${
+              on ? 'bg-white text-[var(--ds-accent-hover)] shadow-[var(--ds-shadow)]' : 'text-[var(--ds-text-2)] hover:text-[var(--ds-text)]'
             }`}
           >
-            <span className="absolute right-2 top-2"><RoundCheck on={on} ring /></span>
-            <span className={on ? 'text-[var(--ds-accent)]' : 'text-[var(--ds-text-2)]'}><Glyph d={m.id === 'auto' ? PLAY : STEP} className="h-4 w-4" fill={m.id === 'auto'} /></span>
-            <span className={`text-[13px] font-medium ${on ? 'text-[var(--ds-accent-hover)]' : 'text-[var(--ds-text)]'}`}>{m.label}</span>
-            <span className="text-[11px] leading-snug text-[var(--ds-text-2)]">{m.short}</span>
+            <Glyph d={m.id === 'auto' ? PLAY : STEP} className="h-3 w-3" fill={m.id === 'auto'} />
+            {m.label}
           </button>
         );
       })}
@@ -170,18 +169,32 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
 
 /** How long chapters run: each step's clip, or its reading time, plus the beat before the next. */
 function durationOf(c: TourChapter, clipFor?: ClipFor) {
-  return c.steps.reduce((t, s, n) => t + ((clipFor?.(c.id, n, s)?.seconds ?? 0) * 1000 || readTime(s)) + 1500, 0);
+  return c.steps.reduce((t, s, n) => t + stepTime({ ...s, chapter: c, n }, clipFor), 0);
 }
 const minutes = (ms: number) => `${Math.max(1, Math.round(ms / 60000))} min`;
+/** How long a step runs: its clip, or its reading time, plus the beat before the next. */
+const stepTime = (s: TourStep & { chapter: TourChapter; n: number }, clipFor?: ClipFor) =>
+  ((clipFor?.(s.chapter.id, s.n, s)?.seconds ?? 0) * 1000 || readTime(s)) + 1500;
+
+/**
+ * Roughly how long the run has left: the steps still to come at their clips' lengths, less what the
+ * current step's clock has run. Tentative — Guided waits on the viewer, and pages take their time.
+ */
+function TimeLeft({ steps, index, clipFor }: { steps: (TourStep & { chapter: TourChapter; n: number })[]; index: number; clipFor?: ClipFor }) {
+  const clock = useClock();
+  const rest = steps.slice(index).reduce((t, s) => t + stepTime(s, clipFor), 0) - (steps[index] ? stepTime(steps[index], clipFor) * clock : 0);
+  return <>{rest < 60000 ? 'under a minute left' : `~${Math.round(rest / 60000)} min left`}</>;
+}
 /** A chapter title mid-sentence: its first letter lowered, names inside it left as they are. */
 const inSentence = (title: string) => title.charAt(0).toLowerCase() + title.slice(1);
 
 /* -------------------------------------------------------------------- start */
 
 /**
- * Before a run: how the tour plays, Resume when a run was left partway, and the
- * chapters, each a click from playing. The page behind is softly blurred until
- * something is picked; Escape closes it.
+ * Before a run: how the tour plays, Resume when a run was left partway, and
+ * the chapters folded behind "Or pick a chapter" (open when a link offered
+ * one). Small and in the corner, over a page left as it is; a click outside or
+ * Escape closes it.
  */
 export function TourStart({
   chapters, icons, state, clipFor, start,
@@ -203,25 +216,28 @@ export function TourStart({
   const focus = chapters.find((c) => c.id === state.focus) ?? null;
   const whole = chapters.reduce((t, c) => t + durationOf(c, clipFor), 0);
   const playWord = state.mode === 'auto' ? 'Play' : 'Take';
+  const [list, setList] = useState(!!focus);
 
   return (
     <>
-      <div aria-hidden className="ds-scrim fixed inset-0 z-[90] bg-black/10 backdrop-blur-[3px]" onClick={close} />
-      <div role="dialog" aria-modal="true" aria-label="Product tour" className={`${GLASS} ds-pop fixed bottom-4 right-4 z-[91] flex max-h-[calc(100vh-2rem)] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl text-[var(--ds-text)]`}>
+      <div aria-hidden className="ds-scrim fixed inset-0 z-[90] bg-black/[0.04]" onClick={close} />
+      <div role="dialog" aria-modal="true" aria-label="Product tour" className={`${GLASS} ds-pop fixed bottom-4 right-4 z-[91] flex max-h-[calc(100vh-2rem)] w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl text-[var(--ds-text)]`}>
         <PanelHead title={<p className="text-[13px] font-semibold">Product tour</p>}>
           <button type="button" onClick={close} className={ICON_BUTTON} aria-label="Close"><Glyph d={CLOSE} /></button>
         </PanelHead>
 
         <div className="shrink-0 px-3.5">
           <p className="text-[12px] leading-relaxed text-[var(--ds-text-2)]">
-            Everything here is sample data. The whole tour runs about {minutes(whole)}; each chapter a minute or two. How would you like to see it?
+            About {minutes(whole)} end to end, on sample data. Each chapter takes a minute or two.
           </p>
-          <div className="mt-2.5"><ModeCards value={state.mode} /></div>
-          <label className="mt-2.5 flex w-fit cursor-pointer select-none items-center gap-2 text-[12px] text-[var(--ds-text-2)]">
-            <Switch on={state.voice} onChange={() => setTour({ voice: !state.voice })} label="Read aloud" />
-            <span className={state.voice ? 'text-[var(--ds-accent)]' : 'text-[var(--ds-text-3)]'}><Glyph d={SPEAKER} /></span>
-            Read aloud
-          </label>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <ModeSwitch value={state.mode} />
+            <label className="flex cursor-pointer select-none items-center gap-2 text-[12px] text-[var(--ds-text-2)]">
+              <Switch on={state.voice} onChange={() => setTour({ voice: !state.voice })} label="Read aloud" />
+              <span className={state.voice ? 'text-[var(--ds-accent)]' : 'text-[var(--ds-text-3)]'}><Glyph d={SPEAKER} /></span>
+              Read aloud
+            </label>
+          </div>
           {stopped && (
             <p className="mt-2.5 flex min-w-0 items-center gap-2 rounded-md bg-black/[0.04] px-2.5 py-2 text-[12px]">
               <span className="text-[var(--ds-text-2)]"><Glyph d={HISTORY} /></span>
@@ -232,7 +248,20 @@ export function TourStart({
           )}
         </div>
 
-        <nav aria-label="Chapters" className="mt-2 min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+        <div className="mt-2 shrink-0 px-1.5">
+          <button
+            type="button"
+            onClick={() => setList(!list)}
+            aria-expanded={list}
+            className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-[12px] text-[var(--ds-text-2)] transition-colors hover:bg-black/[0.04] hover:text-[var(--ds-text)]"
+          >
+            <span className={`flex transition-transform duration-200 motion-reduce:transition-none ${list ? '' : '-rotate-90'}`}><Glyph d={CHEVRON} className="h-3 w-3" /></span>
+            Or pick a chapter
+            <span className="ml-auto tabular-nums text-[11px] text-[var(--ds-text-3)]">{chapters.length}</span>
+          </button>
+        </div>
+        <Collapse open={list}>
+        <nav aria-label="Chapters" className="max-h-[min(17rem,calc(100vh-17rem))] overflow-y-auto px-1.5 pb-1.5">
           <ul className="flex flex-col gap-px">
             {chapters.map((c) => (
               <li key={c.id}>
@@ -240,7 +269,7 @@ export function TourStart({
                   type="button"
                   onClick={() => start([c.id])}
                   title={c.summary}
-                  className={`group/row flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-md py-1 pl-2 pr-2 text-left text-[13px] outline-none transition-colors hover:bg-black/[0.04] focus-visible:underline ${
+                  className={`group/row flex min-h-7 w-full min-w-0 items-center gap-2.5 rounded-md py-0.5 pl-2 pr-2 text-left text-[13px] outline-none transition-colors hover:bg-black/[0.04] focus-visible:underline ${
                     focus?.id === c.id ? 'bg-[var(--ds-accent-weak)]' : ''
                   }`}
                 >
@@ -256,8 +285,9 @@ export function TourStart({
             ))}
           </ul>
         </nav>
+        </Collapse>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
+        <div className="mt-1 flex shrink-0 flex-wrap items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
           <button type="button" onClick={close} className={GHOST}>Skip</button>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             {resume ? (
@@ -300,11 +330,13 @@ type RunStep = TourStep & { chapter: TourChapter; n: number; of: number };
  * outline folds away and the ending opens in its place.
  */
 export function TourCorner({
-  chapters, icons, steps, state, start, target, ending,
+  chapters, icons, steps, state, start, target, ending, clipFor,
 }: {
   chapters: TourChapter[];
   icons?: Record<string, ReactNode>;
   steps: RunStep[];
+  /** Each step's clip, for the time left. */
+  clipFor?: ClipFor;
   state: TourState;
   start: (chapters: string[], index?: number, fresh?: boolean) => void;
   /** The current step's target, to fold out of its way. */
@@ -321,7 +353,6 @@ export function TourCorner({
   const outlineOpen = !ending && !folded;
   const playing = state.mode === 'auto' && !state.paused;
   const whole = state.chapters.length > 1;
-  const scope = whole ? 'The whole tour' : current?.chapter.title;
 
   // Out of the way of the step without moving: once its target has settled, fold if it would sit under the open outline.
   useEffect(() => {
@@ -378,10 +409,16 @@ export function TourCorner({
       <PanelHead
         title={
           <p key={ending ? 'end' : 'run'} className="truncate text-[13px] font-semibold">
-            {ending ? (whole ? 'That’s the tour' : `That’s ${inSentence(lastChapter?.title ?? '')}`) : 'Product tour'}
+            {ending ? (whole ? 'That’s the tour' : `That’s ${inSentence(lastChapter?.title ?? '')}`) : folded && current ? current.chapter.title : 'Product tour'}
           </p>
         }
-        caption={ending ? 'Product tour' : folded && current ? `${current.chapter.title} · ${current.n + 1} of ${current.of}` : `${state.index + 1} of ${steps.length} · ${scope}`}
+        caption={
+          ending ? 'Product tour' : (
+            <span className="tabular-nums">
+              {state.index + 1} of {steps.length} · <TimeLeft steps={steps} index={state.index} clipFor={state.voice ? clipFor : undefined} />
+            </span>
+          )
+        }
       >
         {!ending && (
           <>
