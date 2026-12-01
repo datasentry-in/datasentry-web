@@ -23,6 +23,7 @@ export default async function Flows({ params }: { params: Promise<{ org: string 
       <FlowFacts org={org.slug} />
 
       <Panel
+        tour="flows-map"
         title="Where personal data moves"
         sub="Hover a system to trace its flows; click a system or a flow for the record behind it. Zoom with + and −; drag the map to pan."
         flush
@@ -30,7 +31,7 @@ export default async function Flows({ params }: { params: Promise<{ org: string 
         <DataFlowElk org={org.slug} />
       </Panel>
 
-      <FlowFindings org={org.slug} />
+      <div data-tour="flows-findings"><FlowFindings org={org.slug} /></div>
 
       <DemoNote>
         Nothing on this map is positioned by hand: it is laid out from whatever the register holds, so a client with

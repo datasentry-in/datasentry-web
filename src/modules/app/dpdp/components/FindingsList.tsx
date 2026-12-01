@@ -16,6 +16,7 @@ import BulkBar, { BulkAction } from '@/modules/app/ui/BulkBar';
 import FilterBar from '@/modules/app/ui/FilterBar';
 import { useMenu, type MenuItem } from '@/modules/app/ui/Menu';
 import { useToast } from '@/modules/app/ui/Toast';
+import { useDemoAction } from '@/modules/app/ui/demoActions';
 import { liveGaps } from '@/modules/app/dpdp/flowGraph';
 import { useRegisterEdits } from '@/modules/app/dpdp/registerEdits';
 import { useListKeys } from '@/modules/app/ui/useListKeys';
@@ -80,6 +81,9 @@ export default function FindingsList({ org }: { org: string }) {
   const menu = useMenu();
   const list = useRef<HTMLUListElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  // The tour opens a finding beside the list, and closes it again.
+  useDemoAction('gaps:open', (id) => id && setOpenId(id));
+  useDemoAction('gaps:close', () => setOpenId(null));
   // Status changes made here (s, the row menu, the bulk bar). A live app writes
   // them to the register and the audit trail; the mock keeps them for the visit.
   const [changed, setChanged] = useState<Record<string, GapStatus>>({});

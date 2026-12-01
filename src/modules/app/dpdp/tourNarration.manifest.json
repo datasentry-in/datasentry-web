@@ -1,0 +1,205 @@
+{
+  "voice": "af_heart (a)",
+  "clips": {
+    "breach-1": {
+      "hash": "0e408757",
+      "seconds": 11.6
+    },
+    "breach-2": {
+      "hash": "fea082af",
+      "seconds": 12.62
+    },
+    "breach-3": {
+      "hash": "188bae65",
+      "seconds": 13.93
+    },
+    "consent-1": {
+      "hash": "ba395f37",
+      "seconds": 17.88
+    },
+    "consent-10": {
+      "hash": "3514e84e",
+      "seconds": 12.93
+    },
+    "consent-11": {
+      "hash": "89448634",
+      "seconds": 10.43
+    },
+    "consent-12": {
+      "hash": "59c82680",
+      "seconds": 11.25
+    },
+    "consent-13": {
+      "hash": "c653c8ef",
+      "seconds": 13.1
+    },
+    "consent-2": {
+      "hash": "39c83ed8",
+      "seconds": 15.25
+    },
+    "consent-3": {
+      "hash": "21af7ae9",
+      "seconds": 15.05
+    },
+    "consent-4": {
+      "hash": "ee85efc8",
+      "seconds": 11.75
+    },
+    "consent-5": {
+      "hash": "015f756b",
+      "seconds": 10.15
+    },
+    "consent-6": {
+      "hash": "0c7ee4fd",
+      "seconds": 11.15
+    },
+    "consent-7": {
+      "hash": "cf4497d8",
+      "seconds": 9.2
+    },
+    "consent-8": {
+      "hash": "f8751ba6",
+      "seconds": 12.28
+    },
+    "consent-9": {
+      "hash": "1f0f13fc",
+      "seconds": 10.38
+    },
+    "discovery-1": {
+      "hash": "24c16089",
+      "seconds": 17.18
+    },
+    "discovery-2": {
+      "hash": "a6d7633c",
+      "seconds": 15.8
+    },
+    "discovery-3": {
+      "hash": "1651bf6c",
+      "seconds": 17.82
+    },
+    "discovery-4": {
+      "hash": "6fed0c07",
+      "seconds": 11.43
+    },
+    "discovery-5": {
+      "hash": "f49e753e",
+      "seconds": 16.93
+    },
+    "flows-1": {
+      "hash": "eaf51934",
+      "seconds": 14.6
+    },
+    "flows-2": {
+      "hash": "4a08fd59",
+      "seconds": 13.55
+    },
+    "flows-3": {
+      "hash": "85504c03",
+      "seconds": 14.18
+    },
+    "gaps-1": {
+      "hash": "7322a479",
+      "seconds": 11.45
+    },
+    "gaps-2": {
+      "hash": "ab29f526",
+      "seconds": 15.5
+    },
+    "loophole-1": {
+      "hash": "1bd83746",
+      "seconds": 12.03
+    },
+    "loophole-2": {
+      "hash": "1b8760ec",
+      "seconds": 14.38
+    },
+    "loophole-3": {
+      "hash": "419a530b",
+      "seconds": 9.55
+    },
+    "loophole-4": {
+      "hash": "3ec770af",
+      "seconds": 12.2
+    },
+    "loophole-5": {
+      "hash": "0017f078",
+      "seconds": 12.8
+    },
+    "loophole-6": {
+      "hash": "c79ca527",
+      "seconds": 15.28
+    },
+    "overview-1": {
+      "hash": "8a44a140",
+      "seconds": 20.35
+    },
+    "overview-2": {
+      "hash": "843bccf8",
+      "seconds": 14.53
+    },
+    "overview-3": {
+      "hash": "523d0f79",
+      "seconds": 11.5
+    },
+    "overview-4": {
+      "hash": "39c52be8",
+      "seconds": 13.18
+    },
+    "overview-5": {
+      "hash": "bf99c781",
+      "seconds": 18.7
+    },
+    "proof-1": {
+      "hash": "6ae814c5",
+      "seconds": 13.88
+    },
+    "proof-2": {
+      "hash": "dfd8faa9",
+      "seconds": 12.25
+    },
+    "proof-3": {
+      "hash": "255bb268",
+      "seconds": 11.45
+    },
+    "proof-4": {
+      "hash": "f7dce34c",
+      "seconds": 14.03
+    },
+    "proof-5": {
+      "hash": "f4523015",
+      "seconds": 12.57
+    },
+    "proof-6": {
+      "hash": "acf139e9",
+      "seconds": 22.6
+    },
+    "register-1": {
+      "hash": "d80bf480",
+      "seconds": 15.82
+    },
+    "register-2": {
+      "hash": "c59bb287",
+      "seconds": 16.4
+    },
+    "register-3": {
+      "hash": "6108561f",
+      "seconds": 13.45
+    },
+    "rights-1": {
+      "hash": "48d2aac6",
+      "seconds": 16.85
+    },
+    "rights-2": {
+      "hash": "454a307e",
+      "seconds": 11.28
+    },
+    "rights-3": {
+      "hash": "466665b1",
+      "seconds": 14.43
+    },
+    "rights-4": {
+      "hash": "16891366",
+      "seconds": 13.05
+    }
+  }
+}

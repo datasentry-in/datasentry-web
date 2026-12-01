@@ -165,6 +165,7 @@ export default async function Intake({ params }: { params: Promise<{ org: string
       </Facts>
 
       <Panel
+        tour="intake-created"
         title="Created here"
         sub="The platform is the system of record — no client system is involved"
         right={<Tag tone="ok">System of record</Tag>}
@@ -185,7 +186,7 @@ export default async function Intake({ params }: { params: Promise<{ org: string
         </ul>
       </Panel>
 
-      <Panel title="Attested" sub="Work done in the client's own systems, confirmed by the person who did it" flush>
+      <Panel tour="intake-attested" title="Attested" sub="Work done in the client's own systems, confirmed by the person who did it" flush>
         <ul>
           {attestedWork.map((c) => (
             <ChannelRow key={c.name} c={c} />
@@ -193,7 +194,7 @@ export default async function Intake({ params }: { params: Promise<{ org: string
         </ul>
       </Panel>
 
-      <Panel title="What never comes in" sub="Deliberately out of MVP — opt-in per client in Phase 2">
+      <Panel tour="intake-never" title="What never comes in" sub="Deliberately out of MVP — opt-in per client in Phase 2">
         <div className="flex flex-wrap gap-1.5">
           {['System connectors', 'File exports or dumps', 'Credentials to client systems', 'Copies of personal data from client systems'].map((x) => (
             <span

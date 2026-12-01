@@ -54,7 +54,10 @@ src/modules/app/dpdp/    the DPDP product
   tasksLive.ts           fulfilment tasks as they stand: recorded + raised by this session's withdrawals + attestations
   demoState.ts           resetDemo() — every session change back to the data as recorded (the tour starts here)
   i18n.ts                the public consent pages' own words in hi/mr/kn/te; `translator` falls back to English
-  tour.ts                the guided tour's chapters (copy + narration + targets + actions) on Northstar's data
+  tour.ts                the guided tour: 10 chapters, the pitch end to end (overview → discovery → register → map →
+                         gaps → consent → loophole → rights → breach → proof), copy + targets + actions
+  tourNarration.ts       the tour's recorded narration: voice (Kokoro af_heart, American), pauses, pinned words,
+                         what each card says aloud, clip lookup (silent when a card's words changed since)
   routes.ts              DEMO_BASE + demoPath()
   time.ts                IST formatting; parseDisplayDate/relativeTo for "due in 3 days"
   useNow.ts              the real clock (shared per tick rate), null while hydrating
@@ -236,16 +239,24 @@ src/modules/app/dpdp/    the DPDP product
   (sessionStorage + BroadcastChannel): a public page opened beside the console shows the same data, and each
   write appears in both. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
   and starting the tour call `resetDemo()`.
-- **The guided tour** (`ui/tour/Tour.tsx`, chapters in `dpdp/tour.ts`; after firma.bz's) — chapters of steps,
-  each a card pointed at a `data-tour` target with an SVG-dimmed spotlight, narrated with the browser's own voice
-  (`ui/tour/narration.ts`, Web Speech; words fade in as spoken; falls back to a reading timer when the voice is held
-  back or stalls). It plays itself or the viewer clicks through. A step's `act` runs through the page's own
+- **The guided tour** (`ui/tour/Tour.tsx`, chapters in `dpdp/tour.ts`; after firma.bz's) is the pitch: ten
+  chapters walking a firm from first interview to compliance file, opening on a scene-setting card and closing on
+  what the programme covers. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
+  SVG-dimmed spotlight, narrated by a clip recorded with Kokoro (`ui/tour/narration.ts` plays it; words fade in as
+  spoken via `ui/tour/readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
+  step has no clip). It plays itself or the viewer clicks through. A step's `act` runs through the page's own
   handlers (`useDemoAction` in `ui/demoActions.ts`), so the tour does what a person would — never DOM-poke a page
   from the tour. It crosses the console and the public layouts: state in the session store, a `DemoTour` mounted
   **in place** (not portalled — a portal lands in the outgoing page's root on navigation) in each layout's
   `.demo-root`. Entry: the header's Tour button, the account menu, the consent page, `?tour=<chapter>`. Narration
   copy: benefit first, then how; plain words; `spoken` only where the written form reads badly aloud. New pages a
   chapter visits need `data-tour` targets and demo actions for anything the tour does there.
+- **Narration clips** are made, not live: change a card's words and its clip goes silent (hash mismatch) until
+  `scripts/tour-narration/generate.py` is run (Kokoro, local; setup in its docstring — firma.bz's venv works:
+  `../../firma-one/firm-bz/frontend/scripts/tour-narration/.venv/bin/python scripts/tour-narration/generate.py`).
+  It reads the cards through `export-text.mjs`, remakes only changed clips into `public/dpdp-tour/narration/` and
+  writes `tourNarration.manifest.json`. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced
+  too much); no pinned pronunciations — `PRONOUNCE` exists for when one is needed.
 - **Motion** (tokens and keyframes at the end of `console.css`): quick, subtle, transform/opacity only,
   ease-out in and faster out, all off under reduced motion. Every page eases in (`ds-page-in`: title,
   then body 40ms behind, a 4px rise over `--ds-dur-page` 200ms — keep it that short). Headline numbers
@@ -292,6 +303,14 @@ src/modules/app/dpdp/    the DPDP product
   (interview, check-in), *observed* (consultant walkthrough) or *attested* (owner, on a task) — label it
   with `BasisTag`, and never present an attestation as verified.
 - **Timestamps from user actions** use `time.ts` inside event handlers, never during render.
+- **The discovery interview** (`mock/interview.ts`, `DiscoveryInterview.tsx`) asks 15 seed questions — entity,
+  headcount, offices (incl. abroad, s.3), systems, role (client's instructions or ours, per process), the offshore
+  exemption as **two** questions (contract with a person outside India; people outside India — both must hold),
+  children and guardians (s.9), volume and sensitivity (SDF risk, s.10), hosting and transfers (s.16), processors
+  (s.8(2)), breach history and procedure, existing frameworks, departments. Rules: the exemption note always says
+  what still applies (s.8(1) accountability, s.8(5) security safeguards); the firm's own employees, candidates and
+  vendors are never exempt, so an exemption answer never prunes HR branches; every multi-select has "Don't know",
+  which is recorded as a **gap** (its own rule kind), never as a No. Security safeguards are s.8(5), not s.8(4).
 - **Model fills fields; the rule engine draws conclusions.** Copy and UI in the mock keep
   that line: AI-suggested content carries provenance; findings cite a provision.
 - **Statutory citations need Gazette verification** before any generated document is

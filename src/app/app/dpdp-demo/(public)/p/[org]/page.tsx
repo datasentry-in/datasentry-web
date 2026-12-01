@@ -36,7 +36,7 @@ export default async function PrivacyCentre({ params }: { params: Promise<{ org:
         </Callout>
       )}
 
-      <section aria-label="What would you like to do?">
+      <section aria-label="What would you like to do?" data-tour="privacy-rights">
         <div className="grid gap-3 sm:grid-cols-2">
           {RIGHTS.map((r) => (
             <Link

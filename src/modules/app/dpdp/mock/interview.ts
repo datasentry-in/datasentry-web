@@ -30,6 +30,8 @@ export type Question = {
   because?: string;
   /** The RoPA field it fills. */
   populates?: string;
+  /** What still holds whatever the answer — shown beside the question (e.g. what an exemption leaves in force). */
+  note?: { title: string; text: string };
 };
 
 export type SkippedQuestion = { text: string; reason: string };
@@ -44,7 +46,8 @@ export type DerivedRow = {
 
 export type RuleHit = {
   rule: string;
-  kind: 'finding' | 'exemption' | 'note';
+  /** A `gap` is something the client answered "Don't know" to: open, never read as a No. */
+  kind: 'finding' | 'exemption' | 'note' | 'gap';
   title: string;
   detail: string;
   provision: string;
@@ -68,6 +71,13 @@ const text = (a: Answers, key: string) => (typeof a[key] === 'string' ? (a[key] 
 
 /* ------------------------------------------------------------- section one */
 
+/**
+ * Every multi-select offers "Don't know": a gap gets recorded as a gap — an
+ * open item for the walkthrough — never as a "No". Picking it clears the other
+ * options, and picking another option clears it.
+ */
+export const DONT_KNOW: Choice = { value: 'unknown', label: 'Don’t know', hint: 'Recorded as a gap to close, not as a No' };
+
 export const SYSTEM_CHOICES: Choice[] = [
   { value: 'ats', label: 'Applicant tracking / recruitment', hint: 'Zoho Recruit, Naukri RMS, Keka Hire' },
   { value: 'hrms', label: 'HRMS / employee records', hint: 'Keka, Darwinbox, greytHR' },
@@ -77,9 +87,22 @@ export const SYSTEM_CHOICES: Choice[] = [
   { value: 'insurance', label: 'Group mediclaim or benefits portal' },
   { value: 'marketing', label: 'Email marketing or CRM', hint: 'Mailchimp, HubSpot, Zoho CRM' },
   { value: 'ticketing', label: 'Client ticketing / helpdesk platform' },
+  { value: 'calls', label: 'Call or voice recording & QA tools', hint: 'Dialler recordings, speech analytics, QA scoring' },
+  { value: 'workspace', label: 'Microsoft 365 / Google Workspace', hint: 'Mail, drives, shared folders' },
+  { value: 'web', label: 'Website forms, cookies & analytics' },
+  { value: 'bgv_vendor', label: 'Background verification vendors' },
+  { value: 'chat', label: 'Chat or WhatsApp with candidates or customers' },
   { value: 'monitoring', label: 'IT monitoring, DLP or endpoint agents' },
+  { value: 'other', label: 'Other' },
+  DONT_KNOW,
 ];
 
+/**
+ * The seed questions. Their answers choose everything asked after them — and
+ * scope: role, the offshore exemption (two conditions, asked separately),
+ * children's data, Significant Data Fiduciary risk, transfers, processors,
+ * breach readiness and the controls already in place.
+ */
 export const SECTION_1: Question[] = [
   {
     id: 'what',
@@ -92,18 +115,34 @@ export const SECTION_1: Question[] = [
     populates: 'Activity candidates',
   },
   {
+    id: 'entity',
+    text: 'Which legal entity is this assessment for, and is it part of a group?',
+    why: 'The Data Fiduciary is a legal entity, not a brand. Where a group shares systems, each entity’s role has to be settled before anything else is.',
+    kind: 'single',
+    options: [
+      { value: 'standalone', label: 'A standalone Indian company' },
+      { value: 'subsidiary', label: 'The Indian subsidiary of a foreign group' },
+      { value: 'parent', label: 'An Indian parent with subsidiaries or branches' },
+      { value: 'shared', label: 'Several entities that share systems' },
+      DONT_KNOW,
+    ],
+    provision: 's.2(i)',
+    source: 'pack',
+    populates: 'Scope — the fiduciary entity',
+  },
+  {
     id: 'headcount',
     text: 'How many people are on the payroll today, including contractors on site?',
-    why: 'Headcount sets the scale of the employee register and decides whether an Internal Committee under the POSH Act is mandatory.',
+    why: 'Headcount sets the size of the employee register. It also decides whether the POSH Act requires an Internal Committee — whose records carry their own retention.',
     kind: 'number',
     placeholder: '410',
     source: 'pack',
-    populates: 'Scope — data principal volume',
+    populates: 'Employee register size · POSH Internal Committee threshold',
   },
   {
     id: 'states',
-    text: 'Which states do you operate in?',
-    why: 'Shops and Establishments registers, professional tax and labour-record retention are state law, and they are what makes an erasure request lawfully refusable in part.',
+    text: 'Where do you have offices — in which states, and anywhere outside India?',
+    why: 'Shops and Establishments registers, professional tax and labour-record retention are state law, and they are what makes an erasure request lawfully refusable in part. An office abroad bears on territorial scope.',
     kind: 'multi',
     options: [
       { value: 'tn', label: 'Tamil Nadu' },
@@ -112,9 +151,12 @@ export const SECTION_1: Question[] = [
       { value: 'tg', label: 'Telangana' },
       { value: 'dl', label: 'Delhi NCR' },
       { value: 'other', label: 'Elsewhere in India' },
+      { value: 'overseas', label: 'An office outside India', hint: 'Bears on territorial applicability (s.3)' },
+      DONT_KNOW,
     ],
+    provision: 's.3',
     source: 'pack',
-    populates: 'Scope — jurisdictions',
+    populates: 'Scope — jurisdictions and territorial applicability',
   },
   {
     id: 'systems',
@@ -126,17 +168,158 @@ export const SECTION_1: Question[] = [
     populates: 'Systems register',
   },
   {
-    id: 'offshore',
-    text: 'Do you deliver services to clients outside India?',
-    why: 'This is the single biggest scope reducer in the Act. Processing the data of principals outside India under a contract with a person outside India is exempt from most substantive obligations.',
+    id: 'role',
+    text: 'For the work you do for clients, who decides why and how their customers’ data is processed?',
+    why: 'This is the central question for an ITES firm. Where the client sets the purpose and the means, you process on its instructions; where you decide, you are the Fiduciary for that work. It is settled per process, not per company.',
     kind: 'single',
     options: [
-      { value: 'yes', label: 'Yes' },
-      { value: 'no', label: 'No — Indian clients only' },
+      { value: 'client', label: 'The client decides — we follow its instructions' },
+      { value: 'us', label: 'We decide how it is used' },
+      { value: 'mixed', label: 'It varies by process' },
+      DONT_KNOW,
+    ],
+    provision: 's.2(i), s.2(k)',
+    source: 'pack',
+    populates: 'Role determination — per activity',
+  },
+  {
+    id: 'offshore_contract',
+    text: 'For your client work, who is the contract with?',
+    why: 'The s.17(1)(d) exemption needs two things together: the contract is with a person outside India, and the people whose data it is are outside India. This is the first of the two.',
+    kind: 'single',
+    options: [
+      { value: 'foreign', label: 'Companies outside India' },
+      { value: 'indian', label: 'Indian companies, or a client’s Indian subsidiary' },
+      { value: 'both', label: 'Both, depending on the client' },
+      { value: 'none', label: 'We have no client delivery work' },
+      DONT_KNOW,
     ],
     provision: 's.17(1)(d)',
     source: 'pack',
-    populates: 'Role determination input',
+    populates: 'Role — offshore delivery, condition 1',
+  },
+  {
+    id: 'offshore_principals',
+    text: 'And whose personal data is it — where are those people?',
+    why: 'The second condition. A US client whose end users include Indian residents does not qualify for those users: their data stays in full scope.',
+    kind: 'single',
+    options: [
+      { value: 'outside', label: 'Outside India' },
+      { value: 'india', label: 'In India' },
+      { value: 'both', label: 'Both' },
+      { value: 'na', label: 'We don’t handle clients’ customers’ data' },
+      DONT_KNOW,
+    ],
+    provision: 's.17(1)(d)',
+    source: 'pack',
+    populates: 'Role — offshore delivery, condition 2',
+    note: {
+      title: 'Still applies, even where the exemption does',
+      text: 'The exemption lifts Chapter II except s.8(1) and s.8(5), Chapter III and s.16. Accountability for compliance (s.8(1)) and reasonable security safeguards (s.8(5)) remain. Your own employees’, candidates’ and vendors’ data is never exempt.',
+    },
+  },
+  {
+    id: 'children',
+    text: 'Do you hold data about anyone under 18, or about persons with disabilities acting through a guardian?',
+    why: 'Children’s data, and that of persons with disabilities acting through a lawful guardian, needs verifiable guardian consent and rules out tracking and targeted advertising (s.9).',
+    kind: 'multi',
+    options: [
+      { value: 'dependants', label: 'Employees’ dependants', hint: 'e.g. in the group mediclaim' },
+      { value: 'client_minors', label: 'Client end users who may be under 18' },
+      { value: 'interns', label: 'Interns or trainees under 18' },
+      { value: 'pwd', label: 'Persons with disabilities, through a guardian' },
+      { value: 'none', label: 'None of these' },
+      DONT_KNOW,
+    ],
+    provision: 's.9',
+    source: 'pack',
+    populates: 'Children and guardians — activities affected',
+  },
+  {
+    id: 'volume',
+    text: 'How much client end-user data do you handle, and how sensitive is it?',
+    why: 'Volume and sensitivity of the data — not payroll headcount — are what the Government weighs in notifying a Significant Data Fiduciary (s.10), with a DPO in India, independent audits and impact assessments.',
+    kind: 'multi',
+    options: [
+      { value: 'volume_high', label: 'Records of more than 10 lakh people' },
+      { value: 'financial', label: 'Financial or payment data' },
+      { value: 'health', label: 'Health or insurance data' },
+      { value: 'ids', label: 'Government ID numbers', hint: 'Aadhaar, PAN, SSN' },
+      { value: 'none', label: 'None — small volumes, routine data' },
+      DONT_KNOW,
+    ],
+    provision: 's.10',
+    source: 'pack',
+    populates: 'Significant Data Fiduciary risk',
+  },
+  {
+    id: 'location',
+    text: 'Where is the personal data hosted, and do any vendors work on it from outside India?',
+    why: 'Every destination goes on the register. Transfers are recorded now and assessed once the s.16 restricted-country list is notified.',
+    kind: 'multi',
+    options: [
+      { value: 'india', label: 'Hosted in India' },
+      { value: 'us', label: 'United States' },
+      { value: 'eu', label: 'EU or UK' },
+      { value: 'sg', label: 'Singapore' },
+      { value: 'offshore_sub', label: 'Vendors or sub-processors work on it from abroad' },
+      DONT_KNOW,
+    ],
+    provision: 's.16',
+    source: 'pack',
+    populates: 'Cross-border transfers',
+  },
+  {
+    id: 'processors',
+    text: 'Which outside vendors handle personal data for you?',
+    why: 'Each one is a Data Processor, and s.8(2) requires a valid contract before personal data reaches it.',
+    kind: 'multi',
+    options: [
+      { value: 'bgv', label: 'Background verification agencies' },
+      { value: 'payroll', label: 'A payroll outsourcer' },
+      { value: 'cloud', label: 'Cloud and SaaS providers' },
+      { value: 'insurer', label: 'An insurer or insurance broker' },
+      { value: 'recruiters', label: 'Recruitment agencies' },
+      { value: 'facilities', label: 'Security or facilities vendors', hint: 'CCTV, access control' },
+      { value: 'none', label: 'None' },
+      DONT_KNOW,
+    ],
+    provision: 's.8(2)',
+    source: 'pack',
+    populates: 'Processor register',
+  },
+  {
+    id: 'breach',
+    text: 'Have you had a data incident in the last two years, and how would you handle one today?',
+    why: 'A breach must be intimated to the Board within 72 hours of becoming aware (Rule 7). Past incidents seed the breach register; the answer here decides whether the response procedure is drafted from scratch.',
+    kind: 'multi',
+    options: [
+      { value: 'incident_yes', label: 'We have had an incident' },
+      { value: 'process_written', label: 'There is a written incident procedure' },
+      { value: 'process_informal', label: 'We handle them informally' },
+      { value: 'none', label: 'No incidents, no procedure' },
+      DONT_KNOW,
+    ],
+    provision: 'Rule 7 read with s.8(6)',
+    source: 'pack',
+    populates: 'Breach register and response procedure',
+  },
+  {
+    id: 'baselines',
+    text: 'Which security or privacy frameworks are you already certified or assessed against?',
+    why: 'Controls already evidenced for ISO 27001, SOC 2 or a GDPR programme are reused, not asked about again.',
+    kind: 'multi',
+    options: [
+      { value: 'iso27001', label: 'ISO 27001' },
+      { value: 'soc2', label: 'SOC 2' },
+      { value: 'gdpr', label: 'GDPR programme', hint: 'for EU or UK clients' },
+      { value: 'iso27701', label: 'ISO 27701' },
+      { value: 'pci', label: 'PCI DSS' },
+      { value: 'none', label: 'None yet' },
+      DONT_KNOW,
+    ],
+    source: 'pack',
+    populates: 'Controls to reuse',
   },
   {
     id: 'departments',
@@ -150,11 +333,44 @@ export const SECTION_1: Question[] = [
       { value: 'it', label: 'IT & Security' },
       { value: 'admin', label: 'Admin & Facilities' },
       { value: 'sales', label: 'Sales & Marketing' },
+      { value: 'legal', label: 'Legal & Compliance' },
+      { value: 'leadership', label: 'Leadership' },
+      DONT_KNOW,
     ],
     source: 'pack',
     populates: 'Scope — departments',
   },
 ];
+
+/** The offshore exemption's two conditions, and what follows from them. */
+export const contractAbroad = (a: Answers) => has(a, 'offshore_contract', 'foreign') || has(a, 'offshore_contract', 'both');
+export const peopleAbroad = (a: Answers) => has(a, 'offshore_principals', 'outside') || has(a, 'offshore_principals', 'both');
+/** Both conditions hold for at least some client work — those activities are exemption candidates. */
+export const exemptionCandidate = (a: Answers) => contractAbroad(a) && peopleAbroad(a);
+
+/** The questions answered "Don't know" — open gaps for the walkthrough. */
+export function unknowns(a: Answers, questions: Question[]): Question[] {
+  return questions.filter((q) => has(a, q.id, 'unknown'));
+}
+
+/** A sample answer set — a 410-seat helpdesk with US and Indian clients — for the tour and for a quick demo. */
+export const SAMPLE_ANSWERS: Answers = {
+  what: 'We run a 24x7 technical helpdesk for two US software firms and one Indian telco. Agents take calls and chats, raise tickets, and sometimes screen-share into a customer’s machine.',
+  entity: 'standalone',
+  headcount: '410',
+  states: ['tn'],
+  systems: ['ats', 'hrms', 'payroll', 'biometric', 'cctv', 'insurance', 'ticketing', 'calls', 'workspace', 'monitoring'],
+  role: 'mixed',
+  offshore_contract: 'both',
+  offshore_principals: 'both',
+  children: ['dependants'],
+  volume: ['volume_high', 'ids'],
+  location: ['unknown'],
+  processors: ['bgv', 'cloud', 'insurer'],
+  breach: ['process_informal'],
+  baselines: ['iso27001'],
+  departments: ['hr', 'ops', 'it', 'legal'],
+};
 
 /* ------------------------------------------------------- section two engine */
 
@@ -162,29 +378,8 @@ type Conditional = { when: (a: Answers) => boolean; q: Question; skipReason: str
 
 const SECTION_2_POOL: Conditional[] = [
   {
-    when: (a) => has(a, 'offshore', 'yes'),
-    skipReason: 'you deliver only to Indian clients, so the s.17(1)(d) branch does not apply',
-    q: {
-      id: 'offshore_countries',
-      text: 'Where are those clients contracted, and whose data do your agents actually touch?',
-      why: 'The exemption turns on two facts together: the data principals are outside India, and the contract is with a person outside India. Either one alone does not carry it.',
-      kind: 'multi',
-      options: [
-        { value: 'us_entity', label: 'Contract is with a US-incorporated entity' },
-        { value: 'uk_entity', label: 'Contract is with a UK-incorporated entity' },
-        { value: 'in_entity', label: 'Contract is with the client’s Indian subsidiary' },
-        { value: 'principals_outside', label: 'The end customers we handle are outside India' },
-        { value: 'principals_india', label: 'Some end customers are in India' },
-      ],
-      provision: 's.17(1)(d)',
-      source: 'pack',
-      because: 'you said you deliver to clients outside India',
-      populates: 'Role — offshore delivery activities',
-    },
-  },
-  {
-    when: (a) => has(a, 'offshore', 'yes'),
-    skipReason: 'no offshore delivery to evidence',
+    when: contractAbroad,
+    skipReason: 'no client contract is with a person outside India',
     q: {
       id: 'offshore_evidence',
       text: 'Can you produce the MSA or SOW clause that names the contracting entity and the territory?',
@@ -197,7 +392,7 @@ const SECTION_2_POOL: Conditional[] = [
       ],
       provision: 's.17(1)(d)',
       source: 'followup',
-      because: 'an exemption needs evidence on file',
+      because: 'some client contracts are with companies outside India',
       populates: 'Evidence — s.17(1)(d) memo',
     },
   },
@@ -222,8 +417,8 @@ const SECTION_2_POOL: Conditional[] = [
     },
   },
   {
-    when: (a) => has(a, 'systems', 'ats'),
-    skipReason: 'no recruitment activity in scope',
+    when: (a) => has(a, 'systems', 'ats') || has(a, 'processors', 'bgv') || has(a, 'systems', 'bgv_vendor'),
+    skipReason: 'no recruitment activity and no verification vendor in scope',
     q: {
       id: 'bgv',
       text: 'Who runs background verification on an offered candidate, and is there a signed data processing agreement with them?',
@@ -254,6 +449,7 @@ const SECTION_2_POOL: Conditional[] = [
         { value: 'access', label: 'Door and floor access' },
         { value: 'client_floor', label: 'Client-mandated secure floor access' },
         { value: 'exported', label: 'Templates sync to a vendor cloud' },
+        DONT_KNOW,
       ],
       provision: 's.7(i)',
       source: 'pack',
@@ -282,8 +478,8 @@ const SECTION_2_POOL: Conditional[] = [
     },
   },
   {
-    when: (a) => has(a, 'systems', 'insurance'),
-    skipReason: 'no benefits or mediclaim portal was selected',
+    when: (a) => has(a, 'systems', 'insurance') || has(a, 'children', 'dependants'),
+    skipReason: 'no benefits portal was selected and no dependants were mentioned',
     q: {
       id: 'dependants',
       text: 'Does the group policy cover dependants, and are any of them under eighteen?',
@@ -313,6 +509,7 @@ const SECTION_2_POOL: Conditional[] = [
         { value: 'enquiries', label: 'Website enquiry follow-ups' },
         { value: 'referral', label: 'Referral campaigns to past candidates' },
         { value: 'none', label: 'None of these' },
+        DONT_KNOW,
       ],
       provision: 's.6 read with s.7(i)',
       source: 'proposed',
@@ -333,6 +530,7 @@ const SECTION_2_POOL: Conditional[] = [
         { value: 'web', label: 'Web and application usage' },
         { value: 'screenshots', label: 'Periodic screenshots or keystrokes' },
         { value: 'calls', label: 'Call and screen recording on client work' },
+        DONT_KNOW,
       ],
       provision: 's.7(i) safeguarding',
       source: 'pack',
@@ -353,11 +551,54 @@ const SECTION_2_POOL: Conditional[] = [
         { value: 'client_staff', label: 'The client’s staff' },
         { value: 'payment', label: 'Payment or financial identifiers' },
         { value: 'health', label: 'Health or insurance details' },
+        DONT_KNOW,
       ],
       provision: 's.2(i), s.8',
       source: 'pack',
       because: 'delivery work is in scope',
       populates: 'Role — PA Client delivery',
+    },
+  },
+  {
+    when: (a) => has(a, 'systems', 'calls'),
+    skipReason: 'no call recording or QA tooling was selected',
+    q: {
+      id: 'call_recordings',
+      text: 'How long are call recordings kept, and who can listen to them?',
+      why: 'For a support BPO, recordings are often the largest store of personal data. They need a stated retention period, access limited to those who need it, and — where the client mandates them — the client contract behind them.',
+      kind: 'multi',
+      options: [
+        { value: 'client_policy', label: 'Kept as each client’s contract says' },
+        { value: 'fixed', label: 'A fixed period, then deleted' },
+        { value: 'forever', label: 'Kept indefinitely' },
+        { value: 'qa_access', label: 'QA and team leads can listen' },
+        { value: 'anyone', label: 'Anyone on the floor can listen' },
+        DONT_KNOW,
+      ],
+      provision: 's.8(5), s.8(7)',
+      source: 'pack',
+      because: 'you selected call or voice recording tools',
+      populates: 'Retention and access — PA Call recording',
+    },
+  },
+  {
+    when: (a) => has(a, 'systems', 'web'),
+    skipReason: 'no website forms or analytics were selected',
+    q: {
+      id: 'cookies',
+      text: 'Does the website set analytics or advertising cookies before a visitor agrees?',
+      why: 'Non-essential cookies collect personal data on the visitor’s consent. Set before the visitor has chosen, there is no consent to rely on.',
+      kind: 'single',
+      options: [
+        { value: 'before', label: 'Yes, as soon as the page loads' },
+        { value: 'banner', label: 'Only after the visitor accepts' },
+        { value: 'none', label: 'No analytics or ad cookies' },
+        DONT_KNOW,
+      ],
+      provision: 's.6',
+      source: 'pack',
+      because: 'you selected website forms, cookies and analytics',
+      populates: 'Basis — PA Website',
     },
   },
   {
@@ -404,53 +645,176 @@ const SECTION_2_POOL: Conditional[] = [
 export function fireRules(a: Answers): RuleHit[] {
   const hits: RuleHit[] = [];
 
-  if (has(a, 'offshore', 'yes')) {
-    const outside = has(a, 'offshore_countries', 'principals_outside');
-    const foreignEntity =
-      has(a, 'offshore_countries', 'us_entity') || has(a, 'offshore_countries', 'uk_entity');
-    const indiaPrincipals = has(a, 'offshore_countries', 'principals_india');
-    const indianEntity = has(a, 'offshore_countries', 'in_entity');
+  // Role, per process: who sets the purpose and the means of the client work.
+  if (has(a, 'role', 'client')) {
+    hits.push({
+      rule: 'R-02',
+      kind: 'note',
+      title: 'Client delivery is processed on the clients’ instructions',
+      detail:
+        'Where the client sets purpose and means, the firm acts as its Data Processor for that work: obligations run through the client contract. The firm stays the Fiduciary for its own employees, candidates and vendors.',
+      provision: 's.2(i), s.2(k)',
+    });
+  } else if (has(a, 'role', 'mixed')) {
+    hits.push({
+      rule: 'R-02',
+      kind: 'note',
+      title: 'Role differs by process — the delivery activity is split',
+      detail:
+        'Processes run on the client’s instructions are Processor-side; anything the firm decides for itself (analytics, reuse, its own QA programme) makes it the Fiduciary for that activity. The register records each separately.',
+      provision: 's.2(i), s.2(k)',
+    });
+  }
 
-    if (outside && foreignEntity) {
-      hits.push({
-        rule: 'R-04',
-        kind: 'exemption',
-        title: 'Offshore delivery activities are candidates for the s.17(1)(d) exemption',
-        detail:
-          'Principals outside India, contract with a person outside India. Most substantive obligations fall away for those activities — security safeguards and the processor contract do not.',
-        provision: 's.17(1)(d)',
-      });
-    }
-    if (indianEntity && outside) {
-      hits.push({
-        rule: 'R-05',
-        kind: 'note',
-        title: 'Contracts routed through an Indian subsidiary break the exemption',
-        detail:
-          'Where the contracting party is an Indian entity, s.17(1)(d) does not apply even though the end customers are abroad. These activities stay in full scope and need to be separated in the register.',
-        provision: 's.17(1)(d)',
-      });
-    }
-    if (indiaPrincipals) {
-      hits.push({
-        rule: 'R-06',
-        kind: 'note',
-        title: 'Indian end customers in the same queue cannot ride the exemption',
-        detail:
-          'Split the delivery activity in two. Mixing them in one register row is how an exemption claim fails under scrutiny.',
-        provision: 's.17(1)(d)',
-      });
-    }
-    if (has(a, 'offshore_evidence', 'no') || has(a, 'offshore_evidence', 'partly')) {
-      hits.push({
-        rule: 'R-07',
-        kind: 'finding',
-        title: 'Exemption claimed without contract evidence on file',
-        detail:
-          'The applicability memo cannot be generated until the MSA or SOW clause naming the contracting entity and territory is attached per client.',
-        provision: 's.17(1)(d)',
-      });
-    }
+  // The offshore exemption: both conditions, and what it leaves in force.
+  if (exemptionCandidate(a)) {
+    hits.push({
+      rule: 'R-04',
+      kind: 'exemption',
+      title: 'Offshore delivery activities are candidates for the s.17(1)(d) exemption',
+      detail:
+        'Where the people are outside India and the contract is with a person outside India, Chapter II (except s.8(1) and s.8(5)), Chapter III and s.16 do not apply. Accountability (s.8(1)) and reasonable security safeguards (s.8(5)) still do.',
+      provision: 's.17(1)(d)',
+    });
+  }
+  if (contractAbroad(a) || peopleAbroad(a)) {
+    hits.push({
+      rule: 'R-03',
+      kind: 'note',
+      title: 'Your own people are never exempt',
+      detail:
+        'The exemption can only cover client delivery. Employee, candidate, dependant and vendor data stays in full scope whatever the client contracts say, so the HR and vendor questions stay open.',
+      provision: 's.17(1)(d)',
+    });
+  }
+  if ((has(a, 'offshore_contract', 'indian') || has(a, 'offshore_contract', 'both')) && peopleAbroad(a)) {
+    hits.push({
+      rule: 'R-05',
+      kind: 'note',
+      title: 'Contracts with an Indian entity break the exemption',
+      detail:
+        'Where the contracting party is an Indian company or a client’s Indian subsidiary, s.17(1)(d) does not apply even though the end customers are abroad. Those activities stay in full scope and are separated in the register.',
+      provision: 's.17(1)(d)',
+    });
+  }
+  if (has(a, 'offshore_principals', 'india') || has(a, 'offshore_principals', 'both')) {
+    hits.push({
+      rule: 'R-06',
+      kind: 'note',
+      title: 'End users in India cannot ride the exemption',
+      detail:
+        'Their data stays in full scope, even under a foreign contract. Split the delivery activity by where the people are — mixing them in one register row is how an exemption claim fails under scrutiny.',
+      provision: 's.17(1)(d)',
+    });
+  }
+  if (has(a, 'offshore_evidence', 'no') || has(a, 'offshore_evidence', 'partly')) {
+    hits.push({
+      rule: 'R-07',
+      kind: 'finding',
+      title: 'Exemption claimed without contract evidence on file',
+      detail:
+        'The applicability memo cannot be generated until the MSA or SOW clause naming the contracting entity and territory is attached per client.',
+      provision: 's.17(1)(d)',
+    });
+  }
+  if (has(a, 'states', 'overseas')) {
+    hits.push({
+      rule: 'R-01',
+      kind: 'note',
+      title: 'An office abroad — territorial scope to settle',
+      detail:
+        'The Act reaches processing in India, and processing outside India connected with offering goods or services to people in India. What the overseas office does decides whether its processing is in scope.',
+      provision: 's.3',
+    });
+  }
+
+  // Children, and persons with disabilities acting through a guardian.
+  const minors = ['dependants', 'client_minors', 'interns'].filter((v) => has(a, 'children', v)).length;
+  if (minors || has(a, 'dependants', 'yes_minors')) {
+    hits.push({
+      rule: 'R-09',
+      kind: 'finding',
+      title: 'Children’s data processed without a recorded guardian consent',
+      detail:
+        'Data about under-18s needs verifiable guardian consent and carries a prohibition on tracking, behavioural monitoring and targeted advertising.',
+      provision: 's.9',
+    });
+  }
+  if (has(a, 'children', 'pwd')) {
+    hits.push({
+      rule: 'R-10',
+      kind: 'note',
+      title: 'Persons with disabilities acting through a guardian',
+      detail: 'Consent comes from the lawful guardian, and the guardian’s standing is recorded with it.',
+      provision: 's.9(1)',
+    });
+  }
+
+  // Significant Data Fiduciary risk: volume and sensitivity of end-user data, not headcount.
+  const sensitive = ['financial', 'health', 'ids'].filter((v) => has(a, 'volume', v)).length;
+  if (has(a, 'volume', 'volume_high') || sensitive >= 2) {
+    hits.push({
+      rule: 'R-11',
+      kind: 'note',
+      title: 'Significant Data Fiduciary risk — watch for notification',
+      detail:
+        'The volume and sensitivity of the client end-user data are what the Government weighs when notifying a Significant Data Fiduciary: a Data Protection Officer in India, independent audits and periodic impact assessments. Nothing is notified yet; the register records the basis for the call.',
+      provision: 's.10',
+    });
+  }
+
+  // Where data goes, and who handles it.
+  if (['us', 'eu', 'sg', 'offshore_sub'].some((v) => has(a, 'location', v))) {
+    hits.push({
+      rule: 'R-16',
+      kind: 'note',
+      title: 'Cross-border transfers to record',
+      detail:
+        'Each destination and offshore sub-processor goes on the register. The s.16 restricted-country list has not been notified, so transfers are recorded now and assessed once it is.',
+      provision: 's.16',
+    });
+  }
+  const processors = list(a, 'processors').filter((v) => v !== 'none' && v !== 'unknown');
+  if (processors.length) {
+    hits.push({
+      rule: 'R-13',
+      kind: 'note',
+      title: `${processors.length} kind${processors.length === 1 ? '' : 's'} of processor go on the processor register`,
+      detail: 'Each needs a valid contract before personal data reaches it. The DPA status of each is asked next and checked on the walkthrough.',
+      provision: 's.8(2)',
+    });
+  }
+
+  // Breach readiness and the controls already in place.
+  if (has(a, 'breach', 'process_informal') || has(a, 'breach', 'none')) {
+    hits.push({
+      rule: 'R-26',
+      kind: 'finding',
+      title: 'No written breach response procedure',
+      detail:
+        'A breach must be intimated to the Board within 72 hours of becoming aware, and to affected people without delay. Without a written procedure, nobody knows who starts the clock.',
+      provision: 'Rule 7 read with s.8(6)',
+    });
+  }
+  if (has(a, 'breach', 'incident_yes')) {
+    hits.push({
+      rule: 'R-25',
+      kind: 'note',
+      title: 'Past incidents go on the breach register',
+      detail: 'Each is recorded with when it became known, what was affected and what was done — the register is itself evidence that a mechanism exists.',
+      provision: 'Rule 7',
+    });
+  }
+  const frameworks = ['iso27001', 'soc2', 'gdpr', 'iso27701', 'pci'].filter((v) => has(a, 'baselines', v));
+  if (frameworks.length) {
+    const names: Record<string, string> = { iso27001: 'ISO 27001', soc2: 'SOC 2', gdpr: 'GDPR', iso27701: 'ISO 27701', pci: 'PCI DSS' };
+    hits.push({
+      rule: 'R-30',
+      kind: 'note',
+      title: `Controls reused from ${frameworks.map((f) => names[f]).join(', ')}`,
+      detail: 'Security, access and incident controls already evidenced there are mapped to s.8(5) and not asked about again.',
+      provision: 's.8(5)',
+    });
   }
 
   if (has(a, 'candidate_retention', 'never') || has(a, 'candidate_retention', 'unsure')) {
@@ -471,16 +835,6 @@ export function fireRules(a: Answers): RuleHit[] {
       detail:
         'Identity, education, employment and criminal-record data reaches a Processor with no written contract in place.',
       provision: 's.8(2)',
-    });
-  }
-  if (has(a, 'dependants', 'yes_minors')) {
-    hits.push({
-      rule: 'R-09',
-      kind: 'finding',
-      title: 'Children’s data processed without a recorded guardian consent',
-      detail:
-        'Dependant enrolment covering under-18s needs verifiable guardian consent and carries a prohibition on tracking and targeted advertising.',
-      provision: 's.9',
     });
   }
   if (has(a, 'alumni', 'alumni') || has(a, 'alumni', 'referral')) {
@@ -543,6 +897,17 @@ export function fireRules(a: Answers): RuleHit[] {
     });
   }
 
+  // Every "Don't know" stays open: one gap per question, never read as a No.
+  for (const q of [...SECTION_1, ...SECTION_2_POOL.map((c) => c.q)].filter((x) => has(a, x.id, 'unknown'))) {
+    hits.push({
+      rule: `GAP-${q.id}`,
+      kind: 'gap',
+      title: `Not known yet — ${q.populates ?? q.text}`,
+      detail: 'Recorded as an open gap and put on the walkthrough agenda, not treated as a No. The branches it would open stay open until it is answered.',
+      provision: q.provision ?? 'Walkthrough',
+    });
+  }
+
   return hits;
 }
 
@@ -581,8 +946,23 @@ export function proposeActivities(a: Answers): DerivedRow[] {
   if (has(a, 'systems', 'ticketing')) {
     push('PA-11', 'Client delivery — ticket handling', 'Client end-user', 'Role decided by who sets purpose and means');
   }
-  if (has(a, 'offshore', 'yes')) {
-    push('PA-12', 'Offshore delivery for non-Indian clients', 'Client end-user (outside India)', 'Candidate for the s.17(1)(d) exemption', 'proposed');
+  if (exemptionCandidate(a)) {
+    push('PA-12', 'Offshore delivery — foreign clients, end users abroad', 'Client end-user (outside India)', 'Candidate for the s.17(1)(d) exemption; s.8(1) and s.8(5) still apply', 'proposed');
+  }
+  if (has(a, 'offshore_contract', 'indian') || has(a, 'offshore_contract', 'both') || has(a, 'offshore_principals', 'india') || has(a, 'offshore_principals', 'both')) {
+    push('PA-14', 'Client delivery — Indian clients or end users in India', 'Client end-user (India)', 'Full scope: no exemption for these', 'proposed');
+  }
+  if (has(a, 'systems', 'calls')) {
+    push('PA-15', 'Call recording & quality assurance', 'Client end-user, employee', 'Retention and access to be stated');
+  }
+  if (has(a, 'systems', 'workspace')) {
+    push('PA-16', 'Email, drives & collaboration', 'Employee, everyone emailed', 'Security safeguards (s.8(5)) — sharing and access');
+  }
+  if (has(a, 'systems', 'web')) {
+    push('PA-17', 'Website forms, cookies & analytics', 'Visitor, prospect', 'Consent for non-essential cookies');
+  }
+  if (has(a, 'systems', 'chat')) {
+    push('PA-18', 'Chat & WhatsApp with candidates or customers', 'Candidate, client end-user', 'Where it is kept and for how long');
   }
   if (has(a, 'departments', 'fin')) {
     push('PA-13', 'Vendor & contractor management', 'Vendor contact', 'Fiduciary regardless of department', 'proposed');
@@ -617,9 +997,15 @@ export function buildSection2(a: Answers): Section {
         : `Proposing ${n} activities that are not in the pack, read out of your own description.`;
     })(),
     states ? `Loading state-law retention grounds for ${states}.` : 'No state selected — labour-record retention questions held back.',
-    has(a, 'offshore', 'yes')
-      ? 'Offshore delivery declared — opening the s.17(1)(d) branch, which is the largest scope reducer available to you.'
-      : 'Indian clients only — the s.17(1)(d) branch stays closed.',
+    exemptionCandidate(a)
+      ? 'Both exemption conditions hold for some client work — opening the s.17(1)(d) branch for those activities only. HR, recruitment and vendor branches stay open: your own people are never exempt.'
+      : contractAbroad(a) || peopleAbroad(a)
+        ? 'Only one of the two s.17(1)(d) conditions holds — no exemption; delivery stays in full scope.'
+        : 'No foreign contracts with end users abroad — the s.17(1)(d) branch stays closed.',
+    (() => {
+      const n = unknowns(a, SECTION_1).length;
+      return n ? `${n} answer${n === 1 ? '' : 's'} recorded as “Don’t know” — kept open as gaps, not read as No.` : 'Every seed question answered — no gaps carried forward.';
+    })(),
     `Selected ${asked.length} follow-up questions and skipped ${skipped.length} that your answers made irrelevant.`,
   ];
 

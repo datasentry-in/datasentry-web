@@ -4,13 +4,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { runDemoAction } from '../demoActions';
 import { sessionStore } from '../sessionStore';
-import { hush, useNarrator } from './narration';
+import { useNarrator, type Clip } from './narration';
+import { revealTimes } from './readAlong';
 
 /**
  * A guided tour of the product, after firma.bz's: chapters of steps, each step
  * a card pointed at something on the page with a spotlight around it, narrated
  * aloud with the words fading in as they are spoken. Two ways to watch: it
- * plays itself (autopilot), or the viewer clicks through. A step can carry an
+ * plays itself (autopilot), or the viewer clicks through. Narration is a clip
+ * recorded ahead for each step (`clipFor`); a step without one is silent. A step can carry an
  * action — fill a form, submit it, publish a notice — run through the page's
  * own handlers (`useDemoAction`), so what the tour does is what a person would.
  *
@@ -70,7 +72,14 @@ const readTime = (s: TourStep) => Math.min(15000, Math.max(5000, 2500 + (s.title
 
 const subscribeNothing = () => () => {};
 
-export default function Tour({ chapters, onStart }: { chapters: TourChapter[]; onStart?: () => void }) {
+export default function Tour({
+  chapters, onStart, clipFor,
+}: {
+  chapters: TourChapter[];
+  onStart?: () => void;
+  /** A step's recorded narration, or null for a silent step (the tour then times itself). */
+  clipFor?: (chapter: string, n: number, step: TourStep) => Clip | null;
+}) {
   const state = store.useFor(KEY);
   const browser = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const chosen = state.chapters.join(',');
@@ -82,23 +91,24 @@ export default function Tour({ chapters, onStart }: { chapters: TourChapter[]; o
   // `?tour=<chapter>` opens the start panel on that chapter.
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get('tour');
-    if (want && chapters.some((c) => c.id === want) && !store.get(KEY).open) openTour(want);
+    // Not over a tour that is running; over a finished one, yes.
+    if (want && chapters.some((c) => c.id === want) && store.get(KEY).open !== 'run') openTour(want);
   }, [chapters]);
 
   // Rendered in place, not portalled: each layout mounts its Tour inside its own `.demo-root` (for the
   // tokens), and on a page change a portal would land in the outgoing page's root just before it goes.
   if (!browser || !state.open) return null;
-  if (state.open === 'panel') return <StartPanel chapters={chapters} state={state} onStart={onStart} />;
+  if (state.open === 'panel') return <StartPanel chapters={chapters} state={state} onStart={onStart} clipFor={clipFor} />;
   if (state.open === 'end') return <Ending chapters={chapters.filter((c) => state.chapters.includes(c.id))} />;
   if (!steps[state.index]) return null;
-  return <Runner steps={steps} state={state} />;
+  return <Runner steps={steps} state={state} clipFor={clipFor} />;
 }
 
 /* ------------------------------------------------------------------ running */
 
 type RunStep = TourStep & { chapter: TourChapter; n: number; of: number };
 
-function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
+function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: State; clipFor?: (chapter: string, n: number, step: TourStep) => Clip | null }) {
   const router = useRouter();
   const step = steps[state.index];
   const [ready, setReady] = useState<number | null>(null);
@@ -130,8 +140,15 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
         el = visible(sel);
       }
       if (off) return;
-      el?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
-      await sleep(el ? 380 : 0);
+      if (el) {
+        // A target taller than most of the screen is brought in by its top, clear of the sticky header;
+        // anything inside a side panel scrolls within the panel.
+        const r = el.getBoundingClientRect();
+        const behavior = reduced() ? 'auto' : 'smooth';
+        if (r.height > window.innerHeight * 0.55 && !el.closest('aside')) window.scrollTo({ top: window.scrollY + r.top - 72, behavior });
+        else el.scrollIntoView({ block: r.height > window.innerHeight * 0.55 ? 'start' : 'center', behavior });
+      }
+      await sleep(el ? 420 : 0);
       if (!off) setReady(state.index);
     })();
     return () => {
@@ -153,10 +170,16 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
     return () => cancelAnimationFrame(raf);
   }, [showing, step]);
 
-  const narration = `${step.title}. ${step.spoken ?? step.body}`;
-  const voice = useNarrator(showing && !state.paused ? `${state.chapters.join()}:${state.index}` : null, narration, state.voice);
-  const titleWords = step.title.split(/\s+/).length;
-  const revealing = voice.status === 'speaking' || voice.status === 'done';
+  // The step's recorded narration, and when each of the card's words is said in it.
+  const clip = state.voice && clipFor ? clipFor(step.chapter.id, step.n, step) : null;
+  const voice = useNarrator(showing ? `${state.chapters.join()}:${state.index}` : null, clip, state.paused);
+  const titleWords = step.title.split(/\s+/).filter(Boolean);
+  const bodyWords = step.body.split(/\s+/).filter(Boolean);
+  const times = useMemo(
+    () => (voice.words?.length ? revealTimes([...titleWords, ...bodyWords], voice.words).slice(titleWords.length) : null),
+    [voice.words, step], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const revealing = !!times && ['playing', 'paused'].includes(voice.status);
 
   const next = async () => {
     if (busy) return;
@@ -167,23 +190,18 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
       await sleep(step.act.settle ?? 900);
     }
     setBusy(false);
-    if (state.index + 1 >= steps.length) {
-      hush();
-      set({ open: 'end' });
-    } else set({ index: state.index + 1 });
+    if (state.index + 1 >= steps.length) set({ open: 'end' });
+    else set({ index: state.index + 1 });
   };
   const back = () => state.index > 0 && set({ index: state.index - 1 });
-  const close = () => {
-    hush();
-    set({ open: null });
-  };
+  const close = () => set({ open: null });
 
   // Autopilot: move on once the narration ends — or after a reading time when nothing is spoken, with a
   // longer safety margin while the voice has yet to start or finish, so a stalled voice never stalls the tour.
   useEffect(() => {
     if (!showing || state.mode !== 'auto' || state.paused) return;
-    const silent = !state.voice || voice.status === 'blocked' || voice.status === 'unsupported' || voice.status === 'off';
-    const wait = silent ? readTime(step) : voice.status === 'done' ? 900 : readTime(step) * 2 + 4000;
+    const silent = !clip || voice.status === 'blocked' || voice.status === 'failed' || voice.status === 'off';
+    const wait = silent ? readTime(step) : voice.status === 'done' ? 1200 : clip.seconds * 1000 + 6000;
     const t = window.setTimeout(() => void next(), wait);
     return () => clearTimeout(t);
   }, [showing, state.mode, state.paused, state.voice, voice.status, state.index]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -221,7 +239,7 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
               {step.chapter.title} · {step.n + 1} of {step.of}
             </p>
             <span className="flex items-center gap-0.5">
-              <IconButton label={state.voice ? 'Stop reading aloud' : 'Read aloud'} pressed={state.voice} onClick={() => { if (state.voice) hush(); set({ voice: !state.voice }); }}>
+              <IconButton label={state.voice ? 'Stop reading aloud' : 'Read aloud'} pressed={state.voice} onClick={() => set({ voice: !state.voice })}>
                 {state.voice ? <path d="M3 6.5h2.5L9 3.5v9L5.5 9.5H3zM11.5 5.5a3.5 3.5 0 0 1 0 5M13 3.8a6 6 0 0 1 0 8.4" /> : <path d="M3 6.5h2.5L9 3.5v9L5.5 9.5H3zM11.5 6l3 3M14.5 6l-3 3" />}
               </IconButton>
               <IconButton label="Close the tour" onClick={close}>
@@ -233,7 +251,7 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
           <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ds-text)]">
             {words.map((tok, i) => {
               if (/^\s+$/.test(tok)) return tok;
-              const said = !revealing || w++ < voice.spoken - titleWords;
+              const said = !revealing || (times?.[w++] ?? 0) <= voice.time + 0.05;
               return (
                 <span key={i} className={`transition-opacity duration-150 motion-reduce:transition-none ${said ? '' : 'opacity-35'}`}>
                   {tok}
@@ -242,7 +260,9 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
             })}
           </p>
           {voice.status === 'blocked' && (
-            <p className="mt-2 text-[12px] text-[var(--ds-text-3)]">The browser held back the voice. Click Next to carry on — it reads aloud from the next card.</p>
+            <button type="button" onClick={voice.play} className="mt-2 text-[12px] font-medium text-[var(--ds-accent-hover)] hover:underline">
+              ▶ Play the narration
+            </button>
           )}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border)] px-4 py-2.5">
@@ -255,7 +275,7 @@ function Runner({ steps, state }: { steps: RunStep[]; state: State }) {
             {state.mode === 'auto' && (
               <button
                 type="button"
-                onClick={() => { if (!state.paused) hush(); set({ paused: !state.paused }); }}
+                onClick={() => set({ paused: !state.paused })}
                 className="rounded-md px-2 py-1 text-[13px] text-[var(--ds-text-2)] hover:bg-[var(--ds-subtle)]"
               >
                 {state.paused ? 'Play' : 'Pause'}
@@ -345,9 +365,15 @@ function IconButton({ label, pressed, onClick, children }: { label: string; pres
 
 /* ------------------------------------------------------- start and ending */
 
-function StartPanel({ chapters, state, onStart }: { chapters: TourChapter[]; state: State; onStart?: () => void }) {
+function StartPanel({
+  chapters, state, onStart, clipFor,
+}: { chapters: TourChapter[]; state: State; onStart?: () => void; clipFor?: (chapter: string, n: number, step: TourStep) => Clip | null }) {
   const [picked, setPicked] = useState<string[]>(state.chapters.length ? state.chapters : chapters.map((c) => c.id));
-  const minutes = (c: TourChapter) => Math.max(1, Math.round(c.steps.reduce((t, s) => t + readTime(s) + 1500, 0) / 60000));
+  // A step lasts as long as its clip, or its reading time, plus the beat before the next.
+  const ms = (c: TourChapter) => c.steps.reduce((t, s, n) => t + ((clipFor?.(c.id, n, s)?.seconds ?? 0) * 1000 || readTime(s)) + 1800, 0);
+  const minutes = (c: TourChapter) => Math.max(1, Math.round(ms(c) / 60000));
+  const total = Math.max(1, Math.round(chapters.filter((c) => picked.includes(c.id)).reduce((t, c) => t + ms(c), 0) / 60000));
+  const all = picked.length === chapters.length;
   const start = () => {
     onStart?.();
     set({ open: 'run', chapters: chapters.filter((c) => picked.includes(c.id)).map((c) => c.id), index: 0, paused: false });
@@ -355,7 +381,7 @@ function StartPanel({ chapters, state, onStart }: { chapters: TourChapter[]; sta
   const radio = (on: boolean) =>
     `flex-1 rounded-lg border px-3 py-2 text-left transition-colors ${on ? 'border-[var(--ds-accent)] bg-[var(--ds-accent-weak)]' : 'border-[var(--ds-border)] hover:bg-[var(--ds-subtle)]'}`;
   return (
-    <div className="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[10vh]">
+    <div className="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[6vh]">
       <div aria-hidden className="ds-scrim absolute inset-0 bg-[rgba(14,15,17,0.28)]" onClick={() => set({ open: null })} />
       <div role="dialog" aria-modal="true" aria-label="Guided tour" className="ds-pop relative w-full max-w-md overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-panel)] shadow-[0_18px_48px_rgba(14,15,17,0.2)]">
         <div className="space-y-4 p-5">
@@ -367,7 +393,13 @@ function StartPanel({ chapters, state, onStart }: { chapters: TourChapter[]; sta
             </p>
           </div>
           <fieldset className="space-y-1.5">
-            <legend className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-2)]">Chapters</legend>
+            <legend className="mb-1.5 flex w-full items-center justify-between text-[12px] font-medium text-[var(--ds-text-2)]">
+              <span>Chapters · about {total} min</span>
+              <button type="button" onClick={() => setPicked(all ? [] : chapters.map((c) => c.id))} className="font-medium text-[var(--ds-accent-hover)] hover:underline">
+                {all ? 'None' : 'All'}
+              </button>
+            </legend>
+            <div className="max-h-[38vh] space-y-1.5 overflow-y-auto pr-1">
             {chapters.map((c) => (
               <label key={c.id} className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--ds-border)] px-3 py-2.5 hover:bg-[var(--ds-subtle)]">
                 <input
@@ -383,6 +415,7 @@ function StartPanel({ chapters, state, onStart }: { chapters: TourChapter[]; sta
                 </span>
               </label>
             ))}
+            </div>
           </fieldset>
           <div role="radiogroup" aria-label="How it plays" className="flex gap-2">
             <button type="button" role="radio" aria-checked={state.mode === 'auto'} onClick={() => set({ mode: 'auto' })} className={radio(state.mode === 'auto')}>
@@ -397,7 +430,7 @@ function StartPanel({ chapters, state, onStart }: { chapters: TourChapter[]; sta
           <label className="flex cursor-pointer items-center justify-between gap-3 text-[13px]">
             <span>
               Read aloud
-              <span className="block text-[12px] text-[var(--ds-text-3)]">Uses your browser&rsquo;s voice</span>
+              <span className="block text-[12px] text-[var(--ds-text-3)]">A recorded voice, with the words following along</span>
             </span>
             <input type="checkbox" role="switch" checked={state.voice} onChange={() => set({ voice: !state.voice })} className="h-4 w-4 accent-[var(--ds-accent)]" />
           </label>

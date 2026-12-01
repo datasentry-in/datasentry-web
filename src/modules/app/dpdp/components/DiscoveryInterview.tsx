@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Org } from '@/modules/app/dpdp/types';
 import {
-  CALL_META, SECTION_1, buildSection2, buildSection3, fireRules, proposeActivities,
+  CALL_META, SAMPLE_ANSWERS, SECTION_1, buildSection2, buildSection3, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
+import { useDemoAction } from '@/modules/app/ui/demoActions';
 import type { Answers, Question, Section } from '@/modules/app/dpdp/mock/interview';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { ProvenanceTag } from '@/modules/app/dpdp/components/Tags';
@@ -48,11 +49,13 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
   // Resolve against the previous state rather than the rendered value: two
   // clicks inside one render pass would otherwise both read the same list and
   // the first selection would be lost.
+  // "Don't know" stands alone: it clears the other choices, and any other choice clears it.
   const toggle = (v: string) => {
     if (q.kind === 'single') return onChange(v);
     return onChange((prev) => {
       const cur = Array.isArray(prev) ? prev : [];
-      return cur.includes(v) ? cur.filter((s) => s !== v) : [...cur, v];
+      if (cur.includes(v)) return cur.filter((s) => s !== v);
+      return v === 'unknown' ? ['unknown'] : [...cur.filter((s) => s !== 'unknown'), v];
     });
   };
 
@@ -96,7 +99,7 @@ function QuestionBlock({
   const answered =
     (typeof value === 'string' && value.trim() !== '') || (Array.isArray(value) && value.length > 0);
   return (
-    <li className="border-b border-[var(--ds-border)] p-4 last:border-b-0 sm:p-5">
+    <li className="border-b border-[var(--ds-border)] p-4 last:border-b-0 sm:p-5" data-tour={`q-${q.id}`}>
       <div className="flex gap-3">
         <span
           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium ${
@@ -119,6 +122,13 @@ function QuestionBlock({
             <span className="font-medium text-[var(--ds-text)]">Why this is asked — </span>
             {q.why}
           </p>
+
+          {q.note && (
+            <div className="ds-bar ds-bar-warn mt-2 text-[12px] leading-relaxed text-[var(--ds-text-2)]">
+              <span className="font-medium text-[var(--ds-text)]">{q.note.title} — </span>
+              {q.note.text}
+            </div>
+          )}
 
           <div className="mt-3">
             <Field q={q} value={value} onChange={onChange} />
@@ -220,13 +230,14 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       return (typeof v === 'string' && v.trim() !== '') || (Array.isArray(v) && v.length > 0);
     }).length;
 
-  const s1Done = answeredCount(SECTION_1) >= 4 && Boolean(answers.systems) && Boolean(answers.offshore);
+  const s1Done = answeredCount(SECTION_1) >= 6 && Boolean(answers.systems) && Boolean(answers.role) && Boolean(answers.offshore_contract);
   const s2Done = section2 ? answeredCount(section2.questions) >= Math.ceil(section2.questions.length / 2) : false;
 
   const proposed = useMemo(() => proposeActivities(answers), [answers]);
   const rules = useMemo(() => fireRules(answers), [answers]);
   const findings = rules.filter((r) => r.kind === 'finding');
   const exemptions = rules.filter((r) => r.kind === 'exemption');
+  const gaps = rules.filter((r) => r.kind === 'gap');
 
   const generate2 = () => {
     setSection2(buildSection2(answers));
@@ -244,6 +255,10 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     setShowSkipped(false);
     setPhase('s1');
   };
+
+  // The tour's "do it for me": a sample helpdesk's answers, then the engine's next section.
+  useDemoAction('interview:fill', () => setAnswers(SAMPLE_ANSWERS));
+  useDemoAction('interview:generate', () => phase === 's1' && generate2());
 
   const totalAsked = SECTION_1.length + (section2?.questions.length ?? 0) + (section3?.questions.length ?? 0);
 
@@ -281,9 +296,10 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
 
       {/* Section 1 */}
       <Panel
+        tour="interview-s1"
         title="Section 1 — Company & scope"
-        sub="Six seed questions. Everything after this section is chosen from what you answer here."
-        right={<Tag tone="info">{answeredCount(SECTION_1)}/{SECTION_1.length} answered</Tag>}
+        sub={`${SECTION_1.length} seed questions — role, scope, exemption, children, transfers, vendors, breach readiness. Everything after this section is chosen from what you answer here.`}
+        right={<Tag tone="info">{answeredCount(SECTION_1)}/{SECTION_1.length} answered{unknowns(answers, SECTION_1).length ? ` · ${unknowns(answers, SECTION_1).length} don’t know` : ''}</Tag>}
         flush
       >
         <ul>
@@ -296,12 +312,13 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
             <p className="text-[12px] text-[var(--ds-text-2)]">
               {s1Done
                 ? 'Enough to work with. The engine will pick the next section from these answers.'
-                : 'Answer the systems and offshore questions at least — they drive most of the branching.'}
+                : 'Answer the systems, role and client-contract questions at least — they drive most of the branching. “Don’t know” is an answer.'}
             </p>
             <button
               type="button"
               disabled={!s1Done}
               onClick={generate2}
+              data-tour="interview-generate"
               className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${
                 s1Done
                   ? 'border-transparent bg-[var(--ds-accent)] text-white hover:bg-[var(--ds-accent-hover)]'
@@ -416,11 +433,13 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Live rule-engine output */}
       {rules.length > 0 && phase !== 's1' && (
         <Panel
+          tour="interview-rules"
           title="Rule engine"
           sub="Deterministic, versioned, run over the structured answers — not model output"
           right={
             <div className="flex flex-wrap gap-1.5">
               {exemptions.length > 0 && <Tag tone="ok">{exemptions.length} exemption</Tag>}
+              {gaps.length > 0 && <Tag tone="watch">{gaps.length} gap{gaps.length === 1 ? '' : 's'}</Tag>}
               <Tag tone="alert">{findings.length} finding{findings.length === 1 ? '' : 's'}</Tag>
             </div>
           }
@@ -433,9 +452,9 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
                   <p className="min-w-0 text-[13px] font-medium tracking-[-0.01em]">{r.title}</p>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <CiteLink provision={r.provision} />
-                    <Tag>{r.rule}</Tag>
-                    <Tag tone={r.kind === 'finding' ? 'alert' : r.kind === 'exemption' ? 'ok' : 'watch'}>
-                      {r.kind === 'finding' ? 'Finding' : r.kind === 'exemption' ? 'Exemption' : 'Note'}
+                    {r.kind !== 'gap' && <Tag>{r.rule}</Tag>}
+                    <Tag tone={r.kind === 'finding' ? 'alert' : r.kind === 'exemption' ? 'ok' : r.kind === 'gap' ? 'watch' : 'plain'}>
+                      {r.kind === 'finding' ? 'Finding' : r.kind === 'exemption' ? 'Exemption' : r.kind === 'gap' ? 'Gap' : 'Note'}
                     </Tag>
                   </div>
                 </div>

@@ -4,16 +4,19 @@ import Tour, { openTour } from '@/modules/app/ui/tour/Tour';
 import { setPrefValue } from '@/modules/app/ui/prefs';
 import { resetDemo } from '@/modules/app/dpdp/demoState';
 import { TOUR } from '@/modules/app/dpdp/tour';
+import { narrationClip } from '@/modules/app/dpdp/tourNarration';
 
 /**
  * The DPDP demo's guided tour. Mounted in the console shell and in the
  * client-branded public layout, so it carries on across both. It starts from
- * the data as recorded, with the public pages back in English.
+ * the data as recorded, with the public pages back in English. Narrated by
+ * clips recorded with Kokoro (tourNarration.ts).
  */
 export default function DemoTour() {
   return (
     <Tour
       chapters={TOUR}
+      clipFor={narrationClip}
       onStart={() => {
         resetDemo();
         setPrefValue('ds-public-lang', 'en');

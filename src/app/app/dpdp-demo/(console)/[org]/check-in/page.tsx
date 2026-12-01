@@ -25,7 +25,7 @@ export default async function CheckIn({ params }: { params: Promise<{ org: strin
         <Fact label="Questions" value={CHECK_IN.questions.length} note="answered in about ten minutes" />
       </Facts>
 
-      <CheckInForm org={org.slug} />
+      <div data-tour="checkin-form"><CheckInForm org={org.slug} /></div>
 
       <DemoNote>
         This is what catches drift between walkthroughs: a new vendor, a tool switched off, a new use of old data, or a

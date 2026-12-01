@@ -2,7 +2,9 @@ import type { TourChapter } from '@/modules/app/ui/tour/Tour';
 import { demoPath } from './routes';
 
 /**
- * The guided tour's chapters, on Northstar's data. Each card opens with what
+ * The guided tour: the pitch, end to end — how a firm goes from first
+ * interview to a compliance file, one chapter per part of the programme, on
+ * Northstar's data (and Meridian's, for discovery). Each card opens with what
  * it does for the client, then how; the narrator reads the card as written.
  * Steps with an `act` do the thing through the page's own handlers
  * (`useDemoAction`), so the tour leaves the demo exactly as a person would.
@@ -10,8 +12,146 @@ import { demoPath } from './routes';
  */
 const ORG = 'northstar';
 const CONSENT = demoPath(ORG, 'consent');
+const SHEET = 'aside[role="dialog"]';
 
 export const TOUR: TourChapter[] = [
+  {
+    id: 'overview',
+    title: 'Where a client stands',
+    summary: 'The readiness overview: the one next step, everything waiting on a person, the score, and the role per activity.',
+    steps: [
+      {
+        route: demoPath(ORG),
+        title: 'A lean DPDP programme, end to end',
+        body: 'Meet Northstar BPO: 240 people in Pune and Bengaluru, months from the DPDP deadline. This tour follows how DataSentry takes a firm like it from the first interview to a compliance file it can put in front of the Data Protection Board.',
+      },
+      {
+        target: '[data-tour="overview-next"]',
+        title: 'One next step, named for the action',
+        body: 'The overview opens on the single most urgent thing to do — here, a breach that must be reported to the Data Protection Board within 72 hours — not a dashboard to interpret.',
+      },
+      {
+        target: '[data-tour="overview-work"]',
+        title: 'Everything waiting on a person',
+        body: 'Findings, request deadlines and tasks waiting on owners, across every module, in one list. Each line has an owner and a date.',
+      },
+      {
+        target: '[data-tour="overview-standing"]',
+        title: 'Readiness you can show',
+        body: 'The readiness score moves as findings close and evidence comes in — Northstar has gone from 31 to 42 since August. Each module shows how far along it is.',
+      },
+      {
+        target: '[data-tour="overview-roles"]',
+        title: 'Obligations follow the role',
+        body: 'Roles are decided per activity. Seventeen activities make Northstar a Data Fiduciary; two offshore delivery activities are exempt under s.17(1)(d), because the people are abroad under a foreign contract.',
+      },
+    ],
+  },
+  {
+    id: 'discovery',
+    title: 'Discovery that asks the right questions',
+    summary: 'A new client’s interview: role, the offshore exemption’s two conditions, “Don’t know” kept as a gap, and the rule engine’s conclusions.',
+    steps: [
+      {
+        route: demoPath('meridian', 'discovery'),
+        target: '[data-tour="interview-s1"]',
+        title: 'Plain questions, not a spreadsheet',
+        body: 'Meridian, a 410-person helpdesk, has just started. Fifteen seed questions in plain language cover its role, scope, the offshore exemption, children’s data, transfers, vendors and breach readiness.',
+        act: { label: 'Answer for a sample helpdesk', action: 'interview:fill', settle: 900 },
+      },
+      {
+        target: '[data-tour="q-role"]',
+        title: 'Processor or Fiduciary, per process',
+        body: 'For an ITES firm this is the central question: does the client decide why its customers’ data is processed, or does the firm? The answer is recorded per process, not per company.',
+      },
+      {
+        target: '[data-tour="q-offshore_principals"]',
+        title: 'The exemption needs both conditions',
+        body: 'The offshore exemption applies only when the contract is with someone outside India and the people are outside India. Even then, accountability and security safeguards still apply, and the firm’s own staff are never exempt.',
+      },
+      {
+        target: '[data-tour="q-location"]',
+        title: 'Don’t know is an answer',
+        body: 'Meridian doesn’t know where its helpdesk tool keeps data. That is recorded as a gap to close on the walkthrough, never quietly treated as a No.',
+        act: { label: 'Generate the next section', action: 'interview:generate', settle: 4800 },
+      },
+      {
+        target: '[data-tour="interview-rules"]',
+        title: 'The rule engine draws the conclusions',
+        body: 'The model chooses and phrases the questions; a versioned rule set decides what follows, each line citing its provision — the exemption, the gaps, and findings like a breach procedure that exists only informally.',
+      },
+    ],
+  },
+  {
+    id: 'register',
+    title: 'One register behind everything',
+    summary: 'The Record of Processing Activities: what is processed, on what basis, for how long, and which vendors touch it.',
+    steps: [
+      {
+        route: demoPath(ORG, 'ropa'),
+        target: '[data-tour="ropa-facts"]',
+        title: 'The register',
+        body: 'Northstar’s Record of Processing Activities: 19 activities and 203 data items, each with its purpose, lawful basis, retention, systems and vendors. Every other module reads from it.',
+      },
+      {
+        target: '[data-tour="ropa-basis"]',
+        title: 'Most employee data needs no consent',
+        body: 'Thirteen of the 19 activities run on the employment exemption or a legal obligation. Knowing that keeps the programme lean: no consent forms for payroll, attendance or statutory filings.',
+      },
+      {
+        target: '[data-tour="ropa-processors"]',
+        title: 'Every vendor needs a contract',
+        body: 'Ten vendors handle Northstar’s data. Each needs a data processing agreement under s.8(2); two have none, and the gap report says so.',
+      },
+    ],
+  },
+  {
+    id: 'flows',
+    title: 'Where personal data goes',
+    summary: 'The data flow map, generated from the register, with cross-border transfers and missing contracts flagged.',
+    steps: [
+      {
+        route: demoPath(ORG, 'flows'),
+        target: '[data-tour="flows-map"]',
+        title: 'A map drawn from the register',
+        body: 'Generated from the register, never hand-drawn: Northstar’s own systems, vendors in India, and recipients outside India, with every flow labelled by what it carries and why.',
+      },
+      {
+        target: '[data-tour="flows-map"]',
+        title: 'Red means a rule has fired',
+        body: 'A dashed red flow goes to a vendor with no data processing agreement. Change the register — a contract, a hosting country — and the map redraws itself.',
+        act: { label: 'Open AuthBridge', action: 'map:select', arg: 'authbridge', settle: 900 },
+      },
+      {
+        target: SHEET,
+        placement: 'left',
+        title: 'Each vendor explains itself',
+        body: 'AuthBridge receives candidates’ identity and criminal-record data under a purchase order only — finding G-02. The panel shows what it receives, why, and what would fix it.',
+        act: { label: 'Close it', action: 'map:close', settle: 500 },
+      },
+    ],
+  },
+  {
+    id: 'gaps',
+    title: 'Findings with owners',
+    summary: 'The gap report as a worklist: every finding with a provision, an owner, a date and its evidence.',
+    steps: [
+      {
+        route: demoPath(ORG, 'gaps'),
+        target: '[data-tour="gaps-list"]',
+        title: 'The gap report is a worklist',
+        body: 'Fourteen findings, each with a severity, an owner, a due date and the provision it rests on — filtered, grouped and worked like a backlog.',
+        act: { label: 'Open G-01', action: 'gaps:open', arg: 'G-01', settle: 900 },
+      },
+      {
+        target: SHEET,
+        placement: 'left',
+        title: 'Evidence, not assertions',
+        body: 'G-01: 4,812 candidate records kept long past the 180-day period. It was seen on a screen-share and says so — nothing is shown as verified when it was only declared.',
+        act: { label: 'Close it', action: 'gaps:close', settle: 500 },
+      },
+    ],
+  },
   {
     id: 'consent',
     title: 'Consent, end to end',
@@ -140,6 +280,101 @@ export const TOUR: TourChapter[] = [
         target: '[data-row-id="G-06"]',
         title: 'One register behind every view',
         body: 'The gap report agrees: G-06’s rule no longer fires, and it closes once Northstar confirms. The register, the gap report and the data flow map all read the same data.',
+      },
+    ],
+  },
+  {
+    id: 'rights',
+    title: 'Rights requests, on the clock',
+    summary: 'The privacy centre, the request desk with its response windows, erasure with the law’s exceptions, and tasks per system.',
+    steps: [
+      {
+        route: demoPath('p', ORG),
+        target: '[data-tour="privacy-rights"]',
+        title: 'One place to exercise rights',
+        body: 'Northstar’s privacy centre, hosted in its colours: access, correction, erasure, withdrawal, grievance and nomination, each a click away. It doubles as the grievance route s.13 requires.',
+      },
+      {
+        route: demoPath(ORG, 'dsr'),
+        target: '[data-tour="dsr-list"]',
+        title: 'Every request on a clock',
+        body: 'Requests from the privacy centre or the forwarding inbox land here with their response window running, and late ones are flagged before they are late.',
+      },
+      {
+        target: '[data-tour="dsr-focus"]',
+        title: 'Erasure, with the law’s exceptions',
+        body: 'An ex-employee asked for erasure. Provident fund, tax and POSH records must be kept by law, so the response erases what it can and cites the statute for what it keeps.',
+      },
+      {
+        route: demoPath(ORG, 'tasks'),
+        target: '[data-tour="tasks-board"]',
+        title: 'One task per system',
+        body: 'Each erasure becomes a task in every system that holds the data. Owners do the work in their own tools and attest it here; nothing is claimed as machine-verified.',
+      },
+    ],
+  },
+  {
+    id: 'breach',
+    title: 'A breach, inside 72 hours',
+    summary: 'Staff report an incident, the 72-hour clock runs, and the Board intimation drafts itself for sign-off.',
+    steps: [
+      {
+        route: demoPath('p', ORG, 'report'),
+        target: '[data-tour="report-form"]',
+        title: 'Anyone can raise the alarm',
+        body: 'Staff report a suspected incident on a plain form, without having to decide whether it counts. The clock starts when Northstar becomes aware.',
+      },
+      {
+        route: demoPath(ORG, 'breach'),
+        target: '[data-tour="breach-open"]',
+        title: 'Seventy-two hours, counting down',
+        body: 'Rule 7 gives 72 hours to inform the Data Protection Board. The open incident shows exactly how long is left, and who has to act.',
+      },
+      {
+        route: demoPath(ORG, 'breach', 'intimation'),
+        target: '[data-tour="intimation-doc"]',
+        title: 'The intimation drafts itself',
+        body: 'Drafted from the incident record and the register, each section saying where it came from. The consultant reviews it, the CISO signs it off, and only then is it sent.',
+      },
+    ],
+  },
+  {
+    id: 'proof',
+    title: 'Proof, without integrations',
+    summary: 'How every fact is sourced, kept current and assembled into one compliance file — and what the whole programme covers.',
+    steps: [
+      {
+        route: demoPath(ORG, 'intake'),
+        target: '[data-tour="intake-created"]',
+        title: 'No connectors, no file uploads',
+        body: 'Nothing is imported from Northstar’s systems. Every fact is declared in an interview, observed on a screen-share, or attested by its owner — and labelled which.',
+      },
+      {
+        route: demoPath(ORG, 'walkthrough'),
+        target: '[data-tour="walkthrough-observed"]',
+        title: 'Seen on screen, not taken on trust',
+        body: 'On a walkthrough the consultant looks at the actual systems and records what was seen against what was declared. Each difference becomes a finding.',
+      },
+      {
+        route: demoPath(ORG, 'check-in'),
+        target: '[data-tour="checkin-form"]',
+        title: 'Kept current every quarter',
+        body: 'Six short questions each quarter catch new tools, new purposes and new vendors, so the register doesn’t go stale once the engagement ends.',
+      },
+      {
+        route: demoPath(ORG, 'evidence'),
+        target: '[data-tour="evidence-artefacts"]',
+        title: 'One compliance file',
+        body: 'The register, the role memo, the data map, notices, the consent ledger, the request log, the breach register, policies and the gap report — generated from Northstar’s own data.',
+      },
+      {
+        target: '[data-tour="evidence-audit"]',
+        title: 'Every change on the record',
+        body: 'Every edit lands in an append-only, hash-chained audit trail, old value to new. That is the evidence that the programme is real, not just written down.',
+      },
+      {
+        title: 'What this covers',
+        body: 'Notice and consent, legitimate uses, vendor contracts, security safeguards, breach reporting, retention and erasure, children’s data, rights and grievances, cross-border transfers — and the evidence to prove each. For a 240-person firm, with no integrations and nothing for its staff to install.',
       },
     ],
   },

@@ -57,7 +57,7 @@ export default async function Breach({ params }: { params: Promise<{ org: string
         </div>
       </div>
 
-      <Panel title={open.id} sub={open.title}>
+      <Panel tour="breach-open" title={open.id} sub={open.title}>
         <div className="space-y-4">
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
@@ -136,7 +136,7 @@ export default async function Breach({ params }: { params: Promise<{ org: string
         </EmptyState>
       )}
 
-      <Panel title="Closed incidents" sub="The register itself is evidence that a mechanism exists" flush>
+      <Panel tour="breach-closed" title="Closed incidents" sub="The register itself is evidence that a mechanism exists" flush>
         {closed.length === 0 && <p className="px-4 py-4 text-[13px] text-[var(--ds-text-3)] sm:px-5">No incidents recorded yet.</p>}
         <ul>
           {closed.map((i) => (

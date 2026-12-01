@@ -27,9 +27,10 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
         }
       />
 
-      <RopaFacts org={org.slug} />
+      <div data-tour="ropa-facts"><RopaFacts org={org.slug} /></div>
 
       <Panel
+        tour="ropa-register"
         title="Register"
         sub="Click a lawful basis or retention to change it · open an activity for its findings and history"
         right={
@@ -44,7 +45,7 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
       </Panel>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Panel title="How the basis breaks down" sub="The correction most clients need to hear">
+        <Panel tour="ropa-basis" title="How the basis breaks down" sub="The correction most clients need to hear">
           <BasisCounts org={org.slug} />
           <div className="mt-3">
             <DemoNote>
@@ -54,7 +55,7 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
           </div>
         </Panel>
 
-        <Panel title="Processor register" sub="Every vendor handling this data needs a written contract (s.8(2))" flush>
+        <Panel tour="ropa-processors" title="Processor register" sub="Every vendor handling this data needs a written contract (s.8(2))" flush>
           <TableWrap>
             <table className="w-full border-collapse">
               <thead>

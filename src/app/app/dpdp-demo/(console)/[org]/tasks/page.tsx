@@ -26,7 +26,7 @@ export default async function Tasks({ params }: { params: Promise<{ org: string 
       {!d.registerBuilt ? (
         <ModulePending org={org} what="Fulfilment work per system" />
       ) : (
-        <TaskBoard org={org.slug} />
+        <div data-tour="tasks-board"><TaskBoard org={org.slug} /></div>
       )}
 
       <DemoNote>

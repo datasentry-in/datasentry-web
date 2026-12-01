@@ -8,6 +8,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { useDemoAction } from '@/modules/app/ui/demoActions';
 import { editCount, type RegisterEdits } from '@/modules/app/dpdp/flowGraph';
 import { resetEdits, useRegisterEdits } from '@/modules/app/dpdp/registerEdits';
 import type { FlowEdge, FlowNode } from '@/modules/app/dpdp/types';
@@ -427,6 +428,9 @@ export default function DataFlowElk({ org }: { org: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
+  // The tour opens a system's side panel, and closes it again.
+  useDemoAction('map:select', (id) => id && setSelected({ type: 'node', id }));
+  useDemoAction('map:close', () => setSelected(null));
 
   // Lay out whenever the filter changes. ELK is async, so state is set in the
   // promise callback, never in the effect body.

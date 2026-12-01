@@ -1,154 +1,70 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { SpokenWord } from './readAlong';
 
 /**
- * The tour's narrator: the browser's own speech (Web Speech API), so the
- * voice always says exactly what the card says — nothing to record, nothing to
- * go stale. Sentences are spoken one utterance at a time (Chrome cuts long
- * ones off), and the words spoken so far are reported so the card can fade
- * the rest — exact where the voice reports word boundaries, paced by time
- * where it doesn't. Speech needs a click on the page first; when the browser
- * refuses, the status says so and the tour falls back to a reading timer.
+ * The tour's narrator: a clip recorded ahead for each step (the app makes them
+ * with Kokoro — see scripts/tour-narration), played as the card shows, with the
+ * time each word is spoken so the card can fade its words in. Pauses and
+ * resumes with the tour. A browser that refuses to play sound before a click
+ * leaves it `blocked` — the card offers a Play button, and that click counts.
+ * No clip for a step (or one that fails to load) means a silent step: the
+ * tour times itself.
  */
 
-export type NarratorStatus = 'off' | 'idle' | 'speaking' | 'done' | 'blocked' | 'unsupported';
+export type Clip = { src: string; timings: string; seconds: number };
+export type NarratorStatus = 'off' | 'loading' | 'playing' | 'paused' | 'done' | 'blocked' | 'failed';
+type State = { key: string | null; status: NarratorStatus; time: number; words: SpokenWord[] | null };
 
-/** Words a narrator reads differently from how they are written. */
-export function speakable(s: string) {
-  return s
-    .replace(/\bs\.(\d+)\((\d+)\)/g, 'section $1 $2')
-    .replace(/\bs\.(\d+)/g, 'section $1')
-    .replace(/\bRoPA\b/g, 'Ropa')
-    .replace(/\bDPDP\b/g, 'D P D P')
-    .replace(/\bBGV\b/g, 'background verification')
-    .replace(/\bDPA\b/g, 'D P A')
-    .replace(/\bPA-(\d+)/g, 'P A $1')
-    .replace(/\bN-0?(\d+)/g, 'notice $1')
-    .replace(/\bG-0?(\d+)/g, 'G $1')
-    .replace(/\bv(\d+)\b/g, 'version $1')
-    .replace(/[—–]/g, ',')
-    .replace(/→/g, '');
-}
-
-const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
-
-/** The English voice that sounds best here: Indian English first, then British, then any. */
-function pickVoice(): SpeechSynthesisVoice | null {
-  const score = (v: SpeechSynthesisVoice) =>
-    (v.lang === 'en-IN' ? 40 : v.lang.startsWith('en-GB') ? 30 : 20) + (/natural|neural|premium|enhanced|google/i.test(v.name) ? 10 : 0);
-  return window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en')).sort((a, b) => score(b) - score(a))[0] ?? null;
-}
-// Voices load asynchronously; asking early fills the list.
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.getVoices();
-
-/**
- * Speak `text` while `key` is set and `on` is true; a new key starts over.
- * Returns where it is and how many of the text's words have been spoken.
- */
-export function useNarrator(key: string | null, text: string, on: boolean): { status: NarratorStatus; spoken: number } {
-  const [s, setS] = useState<{ key: string | null; status: NarratorStatus; spoken: number }>({ key: null, status: 'idle', spoken: 0 });
+export function useNarrator(key: string | null, clip: Clip | null, paused: boolean) {
+  const [s, setS] = useState<State>({ key: null, status: 'loading', time: 0, words: null });
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const held = useRef(paused);
+  useEffect(() => {
+    held.current = paused;
+  });
+  const src = clip?.src ?? null;
+  const timings = clip?.timings ?? null;
 
   useEffect(() => {
-    if (!key || !on) return;
-    const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
-    if (!synth) {
-      const t = window.setTimeout(() => setS({ key, status: 'unsupported', spoken: 0 }), 0);
-      return () => clearTimeout(t);
-    }
-    let cancelled = false;
-    // Sentences, each with the index of its first word in the whole text.
-    let at = 0;
-    // Split where a sentence ends and a space follows — never inside "s.8(7)".
-    const chunks = text.split(/(?<=[.!?])\s+/).map((c) => {
-      const chunk = { text: speakable(c.trim()), start: at, words: words(c) };
-      at += chunk.words;
-      return chunk;
-    }).filter((c) => c.text);
-    const voice = pickVoice();
-    let i = 0;
-    let startedAt = 0;
-    let boundaries = false;
-
-    const report = (status: NarratorStatus, spoken: number) => {
-      if (!cancelled) setS((p) => ({ key, status, spoken: status === 'blocked' ? spoken : Math.max(p.key === key ? p.spoken : 0, spoken) }));
+    if (!key || !src || !timings) return;
+    let live = true;
+    const a = new Audio(src);
+    a.preload = 'auto';
+    audio.current = a;
+    const set = (patch: Partial<State>) => {
+      if (live) setS((p) => ({ ...(p.key === key ? p : { key, status: 'loading' as const, time: 0, words: null }), ...patch, key }));
     };
-    const speakNext = () => {
-      if (cancelled) return;
-      if (i >= chunks.length) {
-        report('done', at);
-        return;
-      }
-      const c = chunks[i];
-      const u = new SpeechSynthesisUtterance(c.text);
-      if (voice) {
-        u.voice = voice;
-        u.lang = voice.lang;
-      }
-      u.rate = 1.03;
-      u.onstart = () => {
-        startedAt = performance.now();
-        report('speaking', c.start);
-      };
-      u.onboundary = (e) => {
-        if (e.name !== 'word') return;
-        boundaries = true;
-        report('speaking', c.start + Math.min(c.words, words(c.text.slice(0, e.charIndex)) + 1));
-      };
-      u.onend = () => {
-        report('speaking', c.start + c.words);
-        i++;
-        speakNext();
-      };
-      u.onerror = (e) => {
-        if (cancelled || e.error === 'interrupted' || e.error === 'canceled') return;
-        if (e.error === 'not-allowed') report('blocked', at);
-        else {
-          i++;
-          speakNext();
-        }
-      };
-      synth.speak(u);
-    };
-    // Paced by time when the voice reports no word boundaries (most network voices). A voice that never
-    // starts, or stops mid-sentence, counts as held back: the card shows its words and the tour times itself.
-    let askedAt = 0;
-    const pace = window.setInterval(() => {
-      if (i >= chunks.length) return;
-      const now = performance.now();
-      if (!startedAt && askedAt && now - askedAt > 2500) {
-        report('blocked', at);
-        synth.cancel();
-        cancelled = true;
-        return;
-      }
-      if (startedAt && !synth.speaking && !synth.pending && now - startedAt > 1500) {
-        report('blocked', at);
-        cancelled = true;
-        return;
-      }
-      if (boundaries || !startedAt) return;
-      const c = chunks[i];
-      report('speaking', c.start + Math.min(c.words, Math.floor(((now - startedAt) / 1000) * 2.6)));
-    }, 120);
-    synth.cancel();
-    const start = window.setTimeout(() => {
-      askedAt = performance.now();
-      speakNext();
-    }, 120);
+    fetch(timings).then((r) => r.json()).then((j: { words: SpokenWord[] }) => set({ words: j.words })).catch(() => set({ words: [] }));
+    a.addEventListener('playing', () => set({ status: 'playing' }));
+    a.addEventListener('pause', () => !a.ended && set({ status: 'paused', time: a.currentTime }));
+    a.addEventListener('ended', () => set({ status: 'done', time: a.duration }));
+    a.addEventListener('error', () => set({ status: 'failed' }));
+    const tick = window.setInterval(() => !a.paused && set({ time: a.currentTime }), 50);
+    if (!held.current) a.play().catch((e: DOMException) => set({ status: e.name === 'NotAllowedError' ? 'blocked' : 'failed' }));
     return () => {
-      cancelled = true;
-      clearTimeout(start);
-      clearInterval(pace);
-      synth.cancel();
+      live = false;
+      clearInterval(tick);
+      a.pause();
+      audio.current = null;
     };
-  }, [key, text, on]);
+  }, [key, src, timings]);
 
-  if (!on) return { status: 'off', spoken: 0 };
-  return s.key === key ? { status: s.status, spoken: s.spoken } : { status: 'idle', spoken: 0 };
-}
+  // Pause and resume with the tour.
+  const status = s.key === key ? s.status : 'loading';
+  useEffect(() => {
+    const a = audio.current;
+    if (!a || a.ended) return;
+    if (paused) a.pause();
+    else if (a.paused && status !== 'blocked') a.play().catch(() => {});
+  }, [paused, status]);
 
-/** Stop any narration now — closing the tour. */
-export function hush() {
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  /** Play after the browser held it back — called from a click. */
+  const play = () => {
+    audio.current?.play().catch(() => {});
+  };
+
+  if (!key || !clip) return { status: 'off' as NarratorStatus, time: 0, words: null, play };
+  return s.key === key ? { status: s.status, time: s.time, words: s.words, play } : { status: 'loading' as NarratorStatus, time: 0, words: null, play };
 }

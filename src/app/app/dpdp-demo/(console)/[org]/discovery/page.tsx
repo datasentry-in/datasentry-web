@@ -31,7 +31,7 @@ export default async function Discovery({ params }: { params: Promise<{ org: str
       <div className="space-y-8">
         <PageHeader
           title="Guided discovery interview"
-          sub={`Nothing answered yet · ${org.name} · the question set adapts to what you tell it`}
+          sub={`${org.name} · phase 1 of 3 · the question set adapts to what you tell it`}
         />
         <DiscoveryInterview org={org} />
       </div>

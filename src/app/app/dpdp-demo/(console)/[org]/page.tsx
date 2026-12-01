@@ -28,6 +28,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
       <PageHeader title="Readiness overview" sub={`${org.engagement} · last reviewed ${org.lastReview}`} />
 
       {/* One next step per client: the most urgent thing, named as an action. */}
+      <div data-tour="overview-next">
       {openIncident ? (
         <NextStep
           title={`Send the Board intimation for ${openIncident.id}`}
@@ -51,12 +52,15 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           {left.map((e) => `${e.name} (${e.status.toLowerCase()})`).join(' · ')}
         </NextStep>
       ) : null}
+      </div>
 
-      <AttentionList org={org.slug} exclude={openIncident ? [openIncident.id] : []} />
+      <div data-tour="overview-work">
+        <AttentionList org={org.slug} exclude={openIncident ? [openIncident.id] : []} />
+      </div>
 
       {/* Status, in one place: the score and its trend, the headline figures,
           then each module's progress — a card per module, each a way in. */}
-      <section className="space-y-3">
+      <section className="space-y-3" data-tour="overview-standing">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em]">Where things stand</h2>
           <p className="mt-0.5 text-[13px] text-[var(--ds-text-3)]">The readiness score at each review, the headline figures, and each module&rsquo;s progress</p>
@@ -98,7 +102,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
       </section>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Panel title="Role determination" sub="Decided per activity, never per department">
+        <Panel tour="overview-roles" title="Role determination" sub="Decided per activity, never per department">
           {d.roles ? (
             <>
               <ul className="-mt-1 divide-y divide-[var(--ds-border)]">
