@@ -36,7 +36,7 @@ export default async function Dsr({ params }: { params: Promise<{ org: string }>
 
       <DsrHeader org={slug} />
 
-      <Panel title="Open requests" sub="The response window runs from receipt; escalation fires at 7 days remaining. Open one for its tasks and history." flush>
+      <Panel tour="dsr-list" title="Open requests" sub="The response window runs from receipt; escalation fires at 7 days remaining. Open one for its tasks and history." flush>
         <RequestList org={slug} />
       </Panel>
 
@@ -44,6 +44,7 @@ export default async function Dsr({ params }: { params: Promise<{ org: string }>
       {focus && (<>
       <div id="dsr-focus" className="scroll-mt-20" />
       <Panel
+        tour="dsr-focus"
         title={`${focus.id} — erasure request from an ex-employee`}
         sub={`${focus.principal} · ${focus.relationship} · received ${focus.received}`}
       >

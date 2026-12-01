@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { BrandLink } from '@/modules/app/ui/Brand';
 import ClientMark from '@/modules/app/dpdp/components/ClientMark';
+import DemoTour from '@/modules/app/dpdp/components/DemoTour';
 
 /**
  * Client-facing pages — the privacy centre, the request form, the staff
@@ -41,25 +42,11 @@ export default async function ClientPublicLayout({
               <span className="block text-[12px] text-[var(--ds-text-3)]">Privacy centre · {PRIVACY_CENTRE.url}</span>
             </span>
           </Link>
-          <nav aria-label="Language" className="flex flex-wrap gap-1">
-            {PRIVACY_CENTRE.languages.map((l, i) => (
-              <span
-                key={l}
-                aria-current={i === 0 ? 'true' : undefined}
-                className={`rounded-full border px-2 py-0.5 text-[12px] ${
-                  i === 0
-                    ? 'border-[var(--ds-accent)] bg-[var(--ds-accent-weak)] font-medium text-[var(--ds-accent-hover)]'
-                    : 'border-[var(--ds-border)] bg-white text-[var(--ds-text-2)]'
-                }`}
-              >
-                {l}
-              </span>
-            ))}
-          </nav>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:py-10">{children}</main>
+      <DemoTour />
 
       <footer className="border-t border-[var(--ds-border)] bg-white">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4">

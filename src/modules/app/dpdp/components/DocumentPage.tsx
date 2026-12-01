@@ -143,7 +143,7 @@ export default function DocumentPage({ org, doc, backHref, backLabel, client }: 
         <Link href={backHref} className="text-[13px] font-medium text-[var(--ds-text-2)] hover:text-[var(--ds-text)]">
           ← {backLabel}
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3" data-tour="intimation-signoff">
           <span className="flex items-center gap-1.5 text-[12px] text-[var(--ds-text-3)]" title={`${doc.approver} is viewing`}>
             <span className="flex -space-x-1.5">
               <span className="rounded-full ring-2 ring-white"><Avatar name={doc.approver} size={24} /></span>
@@ -167,7 +167,7 @@ export default function DocumentPage({ org, doc, backHref, backLabel, client }: 
       </div>
 
       <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <article className="min-w-0 max-w-[46rem]">
+        <article className="min-w-0 max-w-[46rem]" data-tour="intimation-doc">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--ds-accent-weak)] text-[var(--ds-accent)]" aria-hidden>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 16h4" />

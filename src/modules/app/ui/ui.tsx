@@ -16,10 +16,12 @@ import type { ReactNode } from 'react';
 /* ---------------------------------------------------------------- surfaces */
 
 export function Panel({
-  title, sub, right, children, className = '', flush = false,
+  title, sub, right, children, className = '', flush = false, tour,
 }: {
   title?: string; sub?: string; right?: ReactNode;
   children: ReactNode; className?: string; flush?: boolean;
+  /** A `data-tour` target for the guided tour. */
+  tour?: string;
 }) {
   // Two kinds of section, as in a document. A flush panel holds an object you
   // work in — a table, a list of rows, the flow map — so it gets a frame with
@@ -29,7 +31,7 @@ export function Panel({
   // a grid column with a wide table scrolls instead of overflowing on a phone.
   if (!flush) {
     return (
-      <section className={`min-w-0 ${className}`}>
+      <section className={`min-w-0 ${className}`} data-tour={tour}>
         {title && (
           <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
@@ -44,7 +46,7 @@ export function Panel({
     );
   }
   return (
-    <section className={`min-w-0 overflow-hidden rounded-lg border border-[var(--ds-border)] bg-[var(--ds-panel)] ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-lg border border-[var(--ds-border)] bg-[var(--ds-panel)] ${className}`} data-tour={tour}>
       {title && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ds-border)] px-4 py-3 sm:px-5">
           <div className="min-w-0">

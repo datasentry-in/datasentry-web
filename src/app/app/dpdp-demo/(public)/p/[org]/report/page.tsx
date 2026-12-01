@@ -11,5 +11,9 @@ export async function generateMetadata({ params }: { params: Promise<{ org: stri
 export default async function Report({ params }: { params: Promise<{ org: string }> }) {
   const { org: slug } = await params;
   const org = getOrg(slug);
-  return <IncidentReport orgName={org.name} orgSlug={org.slug} />;
+  return (
+    <div data-tour="report-form">
+      <IncidentReport orgName={org.name} orgSlug={org.slug} />
+    </div>
+  );
 }

@@ -34,6 +34,7 @@ export default async function Walkthroughs({ params }: { params: Promise<{ org: 
       </Facts>
 
       <Panel
+        tour="walkthrough-observed"
         title={`${WALKTHROUGH.id} — ${WALKTHROUGH.date}`}
         sub={`${WALKTHROUGH.consultant} with the ${WALKTHROUGH.attendees.join(', ')}`}
         right={<BasisTag b="observed" />}

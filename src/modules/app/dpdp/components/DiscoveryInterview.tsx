@@ -3,8 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Org } from '@/modules/app/dpdp/types';
 import {
-  CALL_META, SECTION_1, buildSection2, buildSection3, fireRules, proposeActivities,
+  CALL_META, SAMPLE_ANSWERS, SAMPLE_SECTION2, SAMPLE_SECTION3, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
+import { addActivities } from '@/modules/app/dpdp/registerEdits';
+import { useDemoAction } from '@/modules/app/ui/demoActions';
+import { useToast } from '@/modules/app/ui/Toast';
 import type { Answers, Question, Section } from '@/modules/app/dpdp/mock/interview';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { ProvenanceTag } from '@/modules/app/dpdp/components/Tags';
@@ -15,6 +18,13 @@ import {
 /* --------------------------------------------------------------- controls */
 
 type Update = Answers[string] | ((prev: Answers[string] | undefined) => Answers[string]);
+
+/** An answer given — text that isn't blank, or at least one choice. */
+const filled = (v: Answers[string] | undefined) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) && v.length > 0);
+/** A sample answer still being typed or ticked in: the start of it, but not all of it. */
+const partOf = (v: Answers[string] | undefined, want: Answers[string]) =>
+  typeof v === 'string' ? typeof want === 'string' && v !== want && want.startsWith(v)
+    : Array.isArray(v) && Array.isArray(want) && v.length < want.length && v.every((x, i) => want[i] === x);
 
 function Field({ q, value, onChange }: { q: Question; value: Answers[string] | undefined; onChange: (v: Update) => void }) {
   const input =
@@ -48,11 +58,13 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
   // Resolve against the previous state rather than the rendered value: two
   // clicks inside one render pass would otherwise both read the same list and
   // the first selection would be lost.
+  // "Don't know" stands alone: it clears the other choices, and any other choice clears it.
   const toggle = (v: string) => {
     if (q.kind === 'single') return onChange(v);
     return onChange((prev) => {
       const cur = Array.isArray(prev) ? prev : [];
-      return cur.includes(v) ? cur.filter((s) => s !== v) : [...cur, v];
+      if (cur.includes(v)) return cur.filter((s) => s !== v);
+      return v === 'unknown' ? ['unknown'] : [...cur.filter((s) => s !== 'unknown'), v];
     });
   };
 
@@ -96,7 +108,7 @@ function QuestionBlock({
   const answered =
     (typeof value === 'string' && value.trim() !== '') || (Array.isArray(value) && value.length > 0);
   return (
-    <li className="border-b border-[var(--ds-border)] p-4 last:border-b-0 sm:p-5">
+    <li className="border-b border-[var(--ds-border)] p-4 last:border-b-0 sm:p-5" data-tour={`q-${q.id}`}>
       <div className="flex gap-3">
         <span
           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium ${
@@ -119,6 +131,13 @@ function QuestionBlock({
             <span className="font-medium text-[var(--ds-text)]">Why this is asked — </span>
             {q.why}
           </p>
+
+          {q.note && (
+            <div className="ds-bar ds-bar-warn mt-2 text-[12px] leading-relaxed text-[var(--ds-text-2)]">
+              <span className="font-medium text-[var(--ds-text)]">{q.note.title} — </span>
+              {q.note.text}
+            </div>
+          )}
 
           <div className="mt-3">
             <Field q={q} value={value} onChange={onChange} />
@@ -201,6 +220,127 @@ function Trace({ lines, done, onDone }: { lines: string[]; done: boolean; onDone
   );
 }
 
+/* --------------------------------------------------------- section rail */
+
+type RailSection = {
+  /** The section's `data-tour` anchor — where a click on its segment scrolls to. */
+  tour: string;
+  label: string;
+  done: number;
+  total: number;
+  /** On screen yet. */
+  open: boolean;
+  finished: boolean;
+  /** Instead of "done/total" (the register draft counts rows). */
+  count?: string;
+  /** A section not yet open: what it waits for, short (in place of the count) and in full (on hover). */
+  waiting?: string;
+  locked?: string;
+};
+
+/**
+ * Where the interview is, the way a carousel shows its slides: one segment per
+ * section, filling as its questions are answered, the section in view
+ * highlighted as you scroll, a click to jump to any section that is open, and
+ * arrows to step back and forth. Sticky under the header, so it stays in sight
+ * however long a section runs.
+ */
+function SectionRail({ sections, current, caption }: { sections: RailSection[]; current: number; caption: string }) {
+  const [inView, setInView] = useState(current);
+  // The section in view: of the open ones whose top has passed under the rail, the one nearest it
+  // (the page order differs from the rail's: the register draft builds just under section 1).
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        let at = 0;
+        let best = -Infinity;
+        sections.forEach((s, i) => {
+          const top = s.open ? document.querySelector(`[data-tour="${s.tour}"]`)?.getBoundingClientRect().top : undefined;
+          if (top !== undefined && top < 56 + 96 && top > best) {
+            best = top;
+            at = i;
+          }
+        });
+        setInView(at);
+      });
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', on);
+      cancelAnimationFrame(raf);
+    };
+  }, [sections]);
+
+  const go = (i: number) => {
+    const el = sections[i]?.open ? document.querySelector(`[data-tour="${sections[i].tour}"]`) : null;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 56 - 84, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  const prev = [...sections.keys()].reverse().find((i) => i < inView && sections[i].open);
+  const next = [...sections.keys()].find((i) => i > inView && sections[i].open);
+  const arrow = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)] disabled:opacity-35 disabled:hover:bg-[var(--ds-panel)]';
+
+  return (
+    <nav
+      aria-label="Interview sections"
+      data-tour-sticky=""
+      className="sticky top-14 z-30 -mx-1 rounded-lg border border-[var(--ds-border)] bg-[rgba(255,255,255,0.92)] px-3 py-2.5 backdrop-blur-md"
+    >
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => prev !== undefined && go(prev)} disabled={prev === undefined} aria-label="Previous section" className={arrow}>
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+        </button>
+        <ol className="grid min-w-0 flex-1 grid-cols-4 gap-2">
+          {sections.map((s, i) => {
+            const here = i === inView;
+            const fill = s.finished ? 1 : s.total ? s.done / s.total : 0;
+            return (
+              <li key={s.label} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  disabled={!s.open}
+                  aria-current={here ? 'step' : undefined}
+                  title={s.open ? s.label : `${s.label} — ${s.locked}`}
+                  className="group block w-full min-w-0 text-left disabled:cursor-default"
+                >
+                  <span className={`block h-1.5 overflow-hidden rounded-full ${here ? 'bg-[var(--ds-accent-weak)]' : 'bg-[var(--ds-subtle-2)]'}`}>
+                    <span
+                      className={`block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${s.finished ? 'bg-[var(--ds-ok)]' : 'bg-[var(--ds-accent)]'}`}
+                      style={{ width: `${fill * 100}%` }}
+                    />
+                  </span>
+                  <span className="mt-1.5 flex min-w-0 items-baseline gap-1.5">
+                    <span className={`ds-figure flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium ${
+                      s.finished ? 'bg-[var(--ds-ok-weak)] text-[var(--ds-ok)]' : here ? 'bg-[var(--ds-accent)] text-white' : 'bg-[var(--ds-subtle-2)] text-[var(--ds-text-3)]'
+                    }`}>
+                      {s.finished ? '✓' : i + 1}
+                    </span>
+                    <span className={`hidden min-w-0 truncate text-[12px] sm:inline ${here ? 'font-medium text-[var(--ds-text)]' : s.open ? 'text-[var(--ds-text-2)] group-hover:text-[var(--ds-text)]' : 'text-[var(--ds-text-3)]'}`}>
+                      {s.label}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[11px] tabular-nums text-[var(--ds-text-3)]">
+                      {s.open ? s.count ?? `${s.done}/${s.total}` : s.waiting ?? '—'}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button type="button" onClick={() => next !== undefined && go(next)} disabled={next === undefined} aria-label="Next section" className={arrow}>
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        </button>
+      </div>
+      <p className="mt-1.5 hidden text-right text-[11px] text-[var(--ds-text-3)] lg:block">{caption}</p>
+    </nav>
+  );
+}
+
 /* ------------------------------------------------------------- the screen */
 
 type Phase = 's1' | 'gen2' | 's2' | 'gen3' | 's3' | 'done';
@@ -211,22 +351,25 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
   const [section2, setSection2] = useState<Section | null>(null);
   const [section3, setSection3] = useState<Section | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
+  const [sent, setSent] = useState<number | null>(null);
+  const toast = useToast();
+  const typing = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (typing.current) clearInterval(typing.current);
+  }, []);
 
   const set = (id: string) => (v: Update) =>
     setAnswers((a) => ({ ...a, [id]: typeof v === 'function' ? v(a[id]) : v }));
-  const answeredCount = (qs: Question[]) =>
-    qs.filter((q) => {
-      const v = answers[q.id];
-      return (typeof v === 'string' && v.trim() !== '') || (Array.isArray(v) && v.length > 0);
-    }).length;
+  const answeredCount = (qs: Question[]) => qs.filter((q) => filled(answers[q.id])).length;
 
-  const s1Done = answeredCount(SECTION_1) >= 4 && Boolean(answers.systems) && Boolean(answers.offshore);
+  const s1Done = answeredCount(SECTION_1) >= 6 && Boolean(answers.systems) && Boolean(answers.role) && Boolean(answers.offshore_contract);
   const s2Done = section2 ? answeredCount(section2.questions) >= Math.ceil(section2.questions.length / 2) : false;
 
   const proposed = useMemo(() => proposeActivities(answers), [answers]);
   const rules = useMemo(() => fireRules(answers), [answers]);
   const findings = rules.filter((r) => r.kind === 'finding');
   const exemptions = rules.filter((r) => r.kind === 'exemption');
+  const gaps = rules.filter((r) => r.kind === 'gap');
 
   const generate2 = () => {
     setSection2(buildSection2(answers));
@@ -245,45 +388,111 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     setPhase('s1');
   };
 
+  /** The draft register goes to the client's register, every row AI-suggested until reviewed. */
+  const send = () => {
+    const rows = draftRegister(answers);
+    addActivities(org.slug, rows);
+    setSent(rows.length);
+    toast(`${rows.length} draft activities in ${org.name.split(' ')[0]}’s register`, 'Every row is AI-suggested until a consultant reviews it and the client confirms it.');
+  };
+
+  // The tour answers with the sample helpdesk's answers — a visitor never types. Each step fills its
+  // part as its card is read: the description typed in, the systems ticked one by one, then the rest
+  // of a section one answer at a time, so the draft register visibly builds. The engine's next
+  // sections and the close are the consultant's clicks.
+  const stop = () => {
+    if (typing.current) clearInterval(typing.current);
+    typing.current = null;
+  };
+  useDemoAction('interview:type', (id) => {
+    if (!id) return;
+    stop();
+    const want = SAMPLE_ANSWERS[id];
+    let n = 0;
+    typing.current = window.setInterval(() => {
+      if (typeof want === 'string') {
+        n = Math.min(want.length, n + 5);
+        setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
+        if (n >= want.length) stop();
+      } else {
+        n += 1;
+        setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
+        if (n >= want.length) stop();
+      }
+    }, typeof want === 'string' ? 35 : 170);
+  });
+  /** The sample's answers to these questions, under any answer already given (a half-typed sample one is finished). */
+  const withSample = (a: Answers, sample: Answers, ids: string[]): Answers => {
+    const out = { ...a };
+    for (const id of ids) if (sample[id] !== undefined && (!filled(a[id]) || partOf(a[id], sample[id]))) out[id] = sample[id];
+    return out;
+  };
+  /** Answer the questions still blank, one at a time. */
+  const answerFrom = (sample: Answers, qs: Question[]) => {
+    stop();
+    const ids = qs.map((q) => q.id).filter((id) => sample[id] !== undefined);
+    const typed = ids.filter((id) => filled(answers[id]) && partOf(answers[id], sample[id]));
+    const blank = ids.filter((id) => !filled(answers[id]));
+    if (typed.length) setAnswers((a) => withSample(a, sample, typed));
+    let i = 0;
+    if (!blank.length) return;
+    typing.current = window.setInterval(() => {
+      const id = blank[i++];
+      setAnswers((a) => (filled(a[id]) ? a : { ...a, [id]: sample[id] }));
+      if (i >= blank.length) stop();
+    }, 240);
+  };
+  useDemoAction('interview:fill', () => answerFrom(SAMPLE_ANSWERS, SECTION_1));
+  useDemoAction('interview:answer2', () => section2 && answerFrom(SAMPLE_SECTION2, section2.questions));
+  useDemoAction('interview:answer3', () => section3 && answerFrom(SAMPLE_SECTION3, section3.questions));
+  // The next section, from the section answered in full — however quickly the visitor clicked on.
+  useDemoAction('interview:generate', () => {
+    stop();
+    if (phase === 's1') {
+      const next = withSample(answers, SAMPLE_ANSWERS, SECTION_1.map((q) => q.id));
+      setAnswers(next);
+      setSection2(buildSection2(next));
+      setPhase('gen2');
+    } else if ((phase === 'gen2' || phase === 's2') && section2) {
+      const next = withSample(answers, SAMPLE_SECTION2, section2.questions.map((q) => q.id));
+      setAnswers(next);
+      setSection3(buildSection3(next));
+      setPhase('gen3');
+    }
+  });
+  useDemoAction('interview:close', () => {
+    stop();
+    if (section3) setAnswers((a) => withSample(a, SAMPLE_SECTION3, section3.questions.map((q) => q.id)));
+    setPhase('done');
+  });
+  useDemoAction('interview:send', send);
+
   const totalAsked = SECTION_1.length + (section2?.questions.length ?? 0) + (section3?.questions.length ?? 0);
+
+  const sectionsDone = [phase !== 's1', ['gen3', 's3', 'done'].includes(phase), phase === 'done'].filter(Boolean).length;
 
   return (
     <div className="space-y-5">
-      {/* Progress rail */}
-      <Panel flush>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-5">
-          {[
-            { n: 1, label: 'Company & scope', active: phase === 's1', done: phase !== 's1' },
-            { n: 2, label: 'Generated by the engine', active: phase === 'gen2' || phase === 's2', done: ['gen3', 's3', 'done'].includes(phase) },
-            { n: 3, label: 'Targeted follow-ups', active: phase === 'gen3' || phase === 's3', done: phase === 'done' },
-            { n: 4, label: 'Register draft', active: phase === 'done', done: false },
-          ].map((s) => (
-            <div key={s.n} className="flex items-center gap-2">
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium ${
-                  s.done
-                    ? 'bg-[var(--ds-ok-weak)] text-[var(--ds-ok)]'
-                    : s.active
-                      ? 'bg-[var(--ds-accent)] text-white'
-                      : 'bg-[var(--ds-subtle-2)] text-[var(--ds-text-3)]'
-                }`}
-              >
-                {s.done ? '✓' : s.n}
-              </span>
-              <span className={`text-[13px] ${s.active ? 'font-medium' : 'text-[var(--ds-text-2)]'}`}>{s.label}</span>
-            </div>
-          ))}
-          <span className="ml-auto text-[12px] text-[var(--ds-text-3)]">
-            {totalAsked} questions asked so far · nothing is pre-filled
-          </span>
-        </div>
-      </Panel>
+      {/* Where the interview is, as a carousel shows it: sticky, one segment per section */}
+      <SectionRail
+        sections={[
+          { tour: 'interview-s1', label: 'Company & scope', done: answeredCount(SECTION_1), total: SECTION_1.length, open: true, finished: phase !== 's1' },
+          { tour: 'interview-s2', label: section2?.name ?? 'Generated by the engine', done: section2 ? answeredCount(section2.questions) : 0, total: section2?.questions.length ?? 0, open: !!section2 && phase !== 'gen2', finished: ['gen3', 's3', 'done'].includes(phase), waiting: 'after 1', locked: 'the engine writes it from section 1’s answers' },
+          { tour: 'interview-s3', label: section3?.name ?? 'Targeted follow-ups', done: section3 ? answeredCount(section3.questions) : 0, total: section3?.questions.length ?? 0, open: !!section3 && (phase === 's3' || phase === 'done'), finished: phase === 'done', waiting: 'after 2', locked: 'the engine writes it from section 2’s answers' },
+          // The draft is what the sections produce, not a section of questions: it fills as they are
+          // finished, and is done once it is in the register.
+          { tour: phase === 'done' ? 'interview-done' : 'interview-draft', label: 'Register draft', done: sectionsDone, total: 3, open: proposed.length > 0, finished: sent !== null, count: `${proposed.length} row${proposed.length === 1 ? '' : 's'}${phase === 'done' ? '' : ' so far'}`, waiting: '0 rows', locked: 'it builds as you answer' },
+        ]}
+        current={phase === 's1' ? 0 : phase === 'gen2' || phase === 's2' ? 1 : phase === 'gen3' || phase === 's3' ? 2 : 3}
+        caption={`${totalAsked} questions asked · nothing is pre-filled`}
+      />
 
       {/* Section 1 */}
       <Panel
+        tour="interview-s1"
         title="Section 1 — Company & scope"
-        sub="Six seed questions. Everything after this section is chosen from what you answer here."
-        right={<Tag tone="info">{answeredCount(SECTION_1)}/{SECTION_1.length} answered</Tag>}
+        sub={`${SECTION_1.length} seed questions — role, scope, exemption, children, transfers, vendors, breach readiness. Everything after this section is chosen from what you answer here.`}
+        right={<Tag tone="info">{answeredCount(SECTION_1)}/{SECTION_1.length} answered{unknowns(answers, SECTION_1).length ? ` · ${unknowns(answers, SECTION_1).length} don’t know` : ''}</Tag>}
         flush
       >
         <ul>
@@ -296,12 +505,13 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
             <p className="text-[12px] text-[var(--ds-text-2)]">
               {s1Done
                 ? 'Enough to work with. The engine will pick the next section from these answers.'
-                : 'Answer the systems and offshore questions at least — they drive most of the branching.'}
+                : 'Answer the systems, role and client-contract questions at least — they drive most of the branching. “Don’t know” is an answer.'}
             </p>
             <button
               type="button"
               disabled={!s1Done}
               onClick={generate2}
+              data-tour="interview-generate"
               className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${
                 s1Done
                   ? 'border-transparent bg-[var(--ds-accent)] text-white hover:bg-[var(--ds-accent-hover)]'
@@ -316,10 +526,11 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       </Panel>
 
       {/* What section 1 already produced */}
-      {phase !== 's1' && proposed.length > 0 && (
+      {proposed.length > 0 && (
         <Panel
+          tour="interview-draft"
           title="Register draft so far"
-          sub="Proposed by the model from section 1 — every row is AI suggested until a consultant reviews it"
+          sub="Proposed as you answer — every row is AI suggested until a consultant reviews it"
           right={<ProvenanceTag p="ai_suggested" />}
           flush
         >
@@ -356,6 +567,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Section 2 */}
       {section2 && phase !== 'gen2' && (
         <Panel
+          tour="interview-s2"
           title={`Section 2 — ${section2.name}`}
           sub="Generated from your section 1 answers. A different answer there produces a different section here."
           right={<Tag tone="info">{answeredCount(section2.questions)}/{section2.questions.length} answered</Tag>}
@@ -416,11 +628,13 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Live rule-engine output */}
       {rules.length > 0 && phase !== 's1' && (
         <Panel
+          tour="interview-rules"
           title="Rule engine"
           sub="Deterministic, versioned, run over the structured answers — not model output"
           right={
             <div className="flex flex-wrap gap-1.5">
               {exemptions.length > 0 && <Tag tone="ok">{exemptions.length} exemption</Tag>}
+              {gaps.length > 0 && <Tag tone="watch">{gaps.length} gap{gaps.length === 1 ? '' : 's'}</Tag>}
               <Tag tone="alert">{findings.length} finding{findings.length === 1 ? '' : 's'}</Tag>
             </div>
           }
@@ -433,9 +647,9 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
                   <p className="min-w-0 text-[13px] font-medium tracking-[-0.01em]">{r.title}</p>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <CiteLink provision={r.provision} />
-                    <Tag>{r.rule}</Tag>
-                    <Tag tone={r.kind === 'finding' ? 'alert' : r.kind === 'exemption' ? 'ok' : 'watch'}>
-                      {r.kind === 'finding' ? 'Finding' : r.kind === 'exemption' ? 'Exemption' : 'Note'}
+                    {r.kind !== 'gap' && <Tag>{r.rule}</Tag>}
+                    <Tag tone={r.kind === 'finding' ? 'alert' : r.kind === 'exemption' ? 'ok' : r.kind === 'gap' ? 'watch' : 'plain'}>
+                      {r.kind === 'finding' ? 'Finding' : r.kind === 'exemption' ? 'Exemption' : r.kind === 'gap' ? 'Gap' : 'Note'}
                     </Tag>
                   </div>
                 </div>
@@ -454,6 +668,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Section 3 */}
       {section3 && (phase === 's3' || phase === 'done') && (
         <Panel
+          tour="interview-s3"
           title={`Section 3 — ${section3.name}`}
           sub="Each of these exists because of a specific answer you gave in section 2"
           right={<Tag tone="info">{answeredCount(section3.questions)}/{section3.questions.length} answered</Tag>}
@@ -483,7 +698,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
 
       {/* Wrap-up */}
       {phase === 'done' && (
-        <Panel title="What this produced" sub={`${org.name} · discovery, phase 1 of 3`}>
+        <Panel tour="interview-done" title="What this produced" sub={`${org.name} · discovery, phase 1 of 3`}>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               ['Activities proposed', String(proposed.length), 'all AI suggested, none reviewed'],
@@ -504,6 +719,20 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
               professional-liability control, and it is the reason the generated pack is defensible at all.
             </DemoNote>
             <div className="flex flex-wrap items-center gap-3">
+              {sent === null ? (
+                <button
+                  type="button"
+                  onClick={send}
+                  data-tour="interview-send"
+                  className="rounded-md bg-[var(--ds-accent)] px-3 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)]"
+                >
+                  Send the draft to the register
+                </button>
+              ) : (
+                <Button as="link" variant="primary" href={demoPath(org.slug, 'ropa')}>
+                  Open the draft register — {sent} activities
+                </Button>
+              )}
               <Button as="link" href={demoPath('northstar', 'ropa')}>
                 See a completed register
               </Button>

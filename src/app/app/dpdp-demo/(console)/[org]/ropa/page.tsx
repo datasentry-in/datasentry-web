@@ -1,21 +1,27 @@
 import { loadClient } from '@/modules/app/dpdp/routeData';
 import ModulePending from '@/modules/app/dpdp/components/ModulePending';
-import RopaRegister from '@/modules/app/dpdp/components/RopaRegister';
+import RopaRegister, { BasisCounts, RopaFacts } from '@/modules/app/dpdp/components/RopaRegister';
+import DraftRegister from '@/modules/app/dpdp/components/DraftRegister';
 import ListHeader from '@/modules/app/ui/ListHeader';
 import {
-  Card, DemoNote, Fact, Facts, Panel, TableWrap, Tag, Td, Th,
+  DemoNote, Panel, TableWrap, Tag, Td, Th,
 } from '@/modules/app/ui/ui';
 
 
 export default async function Ropa({ params }: { params: Promise<{ org: string }> }) {
   const { org, d } = await loadClient(params);
-  if (!d.registerBuilt) return <ModulePending org={org} title="Record of processing activities" what="The record of processing activities" />;
+  // A client in discovery: empty until the interview sends its draft register.
+  if (!d.registerBuilt) {
+    return (
+      <DraftRegister
+        org={org.slug}
+        name={org.name}
+        pending={<ModulePending org={org} title="Record of processing activities" what="The record of processing activities" />}
+      />
+    );
+  }
   const ACTIVITIES = d.activities;
-  const items = ACTIVITIES.reduce((n, a) => n + a.items, 0);
   const legitimate = d.basisBreakdown.filter((b) => b.label.startsWith('s.7(i)') || b.label === 'Legal obligation').reduce((n, b) => n + b.count, 0);
-  const withDpa = d.processors.filter((p) => p.dpa !== 'MISSING' && !p.dpa.startsWith('Standard')).length;
-  const undetermined = ACTIVITIES.filter((a) => a.basis === 'Not determined').length;
-  const processors = new Set(ACTIVITIES.flatMap((a) => a.processors)).size;
 
   return (
     <div className="space-y-8">
@@ -31,14 +37,10 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
         }
       />
 
-      <Facts>
-        <Fact label="Activities" value={ACTIVITIES.length} note={`${org.exemptActivities} exempt`} />
-        <Fact label="Data items itemised" value={items} note="each item listed, as notices must (Rule 3)" />
-        <Fact label="Processors engaged" value={processors} note={`${withDpa} of ${d.processors.length} have a DPA`} tone={withDpa < d.processors.length ? 'warn' : 'plain'} />
-        <Fact label="Basis not determined" value={undetermined} note="blocks the evidence pack" tone={undetermined ? 'bad' : 'plain'} />
-      </Facts>
+      <div data-tour="ropa-facts"><RopaFacts org={org.slug} /></div>
 
       <Panel
+        tour="ropa-register"
         title="Register"
         sub="Click a lawful basis or retention to change it · open an activity for its findings and history"
         right={
@@ -53,20 +55,8 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
       </Panel>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Panel title="How the basis breaks down" sub="The correction most clients need to hear">
-          <ul className="space-y-2">
-            {d.basisBreakdown.map(({ label, count: n, note }) => (
-              <li key={String(label)}>
-                <Card tone={label === 'Not determined' ? 'danger' : 'plain'} className="p-2.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[13px] font-medium">{label}</span>
-                    <span className="ds-figure text-[15px]">{n}</span>
-                  </div>
-                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ds-text-2)]">{note}</p>
-                </Card>
-              </li>
-            ))}
-          </ul>
+        <Panel tour="ropa-basis" title="How the basis breaks down" sub="The correction most clients need to hear">
+          <BasisCounts org={org.slug} />
           <div className="mt-3">
             <DemoNote>
               {legitimate} of {ACTIVITIES.length} activities run on a legitimate use or a legal obligation, not
@@ -75,7 +65,7 @@ export default async function Ropa({ params }: { params: Promise<{ org: string }
           </div>
         </Panel>
 
-        <Panel title="Processor register" sub="Every vendor handling this data needs a written contract (s.8(2))" flush>
+        <Panel tour="ropa-processors" title="Processor register" sub="Every vendor handling this data needs a written contract (s.8(2))" flush>
           <TableWrap>
             <table className="w-full border-collapse">
               <thead>

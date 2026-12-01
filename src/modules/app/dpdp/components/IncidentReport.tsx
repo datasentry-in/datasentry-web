@@ -112,7 +112,7 @@ export default function IncidentReport({ orgName, orgSlug }: { orgName: string; 
           <div className="flex flex-wrap items-center gap-2">
             <input type="datetime-local" value={aware} onChange={(e) => setAware(e.target.value)} className={`${field} h-10 max-w-[15rem]`} />
             <button type="button" onClick={() => setAware(toIstInput(new Date()))}
-              className="h-10 rounded-md border border-[var(--ds-border-strong)] bg-white px-3 text-[13px] font-medium hover:bg-[var(--ds-subtle)]">
+              className="min-h-10 rounded-md py-2 border border-[var(--ds-border-strong)] bg-white px-3 text-[13px] font-medium hover:bg-[var(--ds-subtle)]">
               Just now
             </button>
           </div>
@@ -149,7 +149,7 @@ export default function IncidentReport({ orgName, orgSlug }: { orgName: string; 
             type="button"
             disabled={!ready}
             onClick={() => setFiled({ at: formatIst(new Date()), aware: formatIst(fromIstInput(aware)), deadline: deadline ?? '' })}
-            className="h-10 rounded-md bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
+            className="min-h-10 rounded-md py-2 bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
           >
             Report incident
           </button>

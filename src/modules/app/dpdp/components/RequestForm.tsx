@@ -272,7 +272,7 @@ export default function RequestForm({ orgName, orgSlug, initialType }: { orgName
             type="button"
             disabled={!canNext}
             onClick={() => (step === 3 ? submit() : setStep(step + 1))}
-            className="h-10 rounded-md bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
+            className="min-h-10 rounded-md py-2 bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
           >
             {step === 3 ? 'Send request' : 'Continue'}
           </button>

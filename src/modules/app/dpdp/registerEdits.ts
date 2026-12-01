@@ -1,77 +1,48 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { sessionStore } from '@/modules/app/ui/sessionStore';
 import { NO_EDITS, type RegisterEdits } from './flowGraph';
+import type { Activity, NoticeVersion } from './types';
 
 /**
  * Register edits made in this browser session, per client: an activity's lawful
- * basis or retention, a recipient's hosting country or contract. The RoPA
- * register writes them; the data flow map, its facts and its side panel read
- * them — so a change in the register shows on the map. Kept in sessionStorage
- * (a new session starts from the register as recorded) and read through
- * useSyncExternalStore, so prerendered HTML (no edits) never mismatches. A live
- * app writes these to its data layer, with the audit trail, instead.
+ * basis or retention, a recipient's hosting country or contract, a notice's
+ * draft or a newly published version. The RoPA and the notice pages write them;
+ * the data flow map, the gap report and the consent pages read them — so a
+ * change in one shows in the others, including in the console's other open
+ * tabs. A new session starts from the register as recorded. A live app writes
+ * these to its data layer, with the audit trail, instead.
  */
-const KEY = 'ds-console-register-edits';
-type All = Record<string, RegisterEdits>;
-
-let listeners: (() => void)[] = [];
-const subscribe = (l: () => void) => {
-  listeners = [...listeners, l];
-  return () => {
-    listeners = listeners.filter((x) => x !== l);
-  };
-};
-
-let cache: { raw: string | null; all: All } = { raw: null, all: {} };
-function readAll(): All {
-  let raw: string | null = null;
-  try {
-    raw = sessionStorage.getItem(KEY);
-  } catch {
-    /* storage blocked — edits last until reload */
-  }
-  if (raw !== cache.raw) {
-    let all: All = {};
-    try {
-      all = raw ? (JSON.parse(raw) as All) : {};
-    } catch {
-      all = {};
-    }
-    cache = { raw, all };
-  }
-  return cache.all;
-}
-
-function write(all: All) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(all));
-  } catch {
-    /* storage blocked */
-  }
-  listeners.forEach((l) => l());
-}
+const store = sessionStore<RegisterEdits>('ds-console-register-edits-v2', NO_EDITS);
 
 /** This session's edits to one client's register (stable between changes). */
-export function useRegisterEdits(org: string): RegisterEdits {
-  return useSyncExternalStore(subscribe, () => readAll()[org] ?? NO_EDITS, () => NO_EDITS);
-}
-
-const current = (org: string): RegisterEdits => readAll()[org] ?? NO_EDITS;
+export const useRegisterEdits = (org: string): RegisterEdits => store.useFor(org);
 
 export function editActivity(org: string, id: string, patch: RegisterEdits['activities'][string]) {
-  const e = current(org);
-  write({ ...readAll(), [org]: { ...e, activities: { ...e.activities, [id]: { ...e.activities[id], ...patch } } } });
+  store.update(org, (e) => ({ ...e, activities: { ...e.activities, [id]: { ...e.activities[id], ...patch } } }));
 }
 
 export function editParty(org: string, id: string, patch: RegisterEdits['parties'][string]) {
-  const e = current(org);
-  write({ ...readAll(), [org]: { ...e, parties: { ...e.parties, [id]: { ...e.parties[id], ...patch } } } });
+  store.update(org, (e) => ({ ...e, parties: { ...e.parties, [id]: { ...e.parties[id], ...patch } } }));
+}
+
+/** A notice's versions as they now stand — a draft edited or a version published. */
+export function editNotice(org: string, id: string, versions: NoticeVersion[]) {
+  store.update(org, (e) => ({ ...e, notices: { ...e.notices, [id]: versions } }));
+}
+
+/** Draft activities into the register — from the discovery interview. Replaces an earlier draft of the same rows. */
+export function addActivities(org: string, rows: Activity[]) {
+  store.update(org, (e) => ({ ...e, added: [...(e.added ?? []).filter((a) => !rows.some((r) => r.id === a.id)), ...rows] }));
+}
+
+/** Drop the drafted activities, and any edits made to them. */
+export function discardDraft(org: string) {
+  store.update(org, (e) => {
+    const ids = new Set((e.added ?? []).map((a) => a.id));
+    return { ...e, added: [], activities: Object.fromEntries(Object.entries(e.activities).filter(([id]) => !ids.has(id))) };
+  });
 }
 
 /** Back to the register as recorded. */
-export function resetEdits(org: string) {
-  const all = { ...readAll() };
-  delete all[org];
-  write(all);
-}
+export const resetEdits = (org?: string) => store.reset(org);

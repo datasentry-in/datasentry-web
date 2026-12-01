@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { RIGHTS } from '@/modules/app/dpdp/statute';
 import { Callout, DemoNote } from '@/modules/app/ui/ui';
+import { LANG_NAME, published } from '@/modules/app/dpdp/consent';
 
 export async function generateMetadata({ params }: { params: Promise<{ org: string }> }): Promise<Metadata> {
   const { org } = await params;
@@ -14,7 +15,8 @@ export default async function PrivacyCentre({ params }: { params: Promise<{ org:
   const { org: slug } = await params;
   const org = getOrg(slug);
   const PRIVACY_CENTRE = publicCentre(org.slug);
-  const notice = clientData(org.slug).consent?.summary.noticeVersion ?? 'not published yet';
+  const notices = (clientData(org.slug).consent?.notices ?? []).filter((n) => published(n));
+  const noticePage = (audience: string) => (audience === 'Candidates' ? 'apply' : audience === 'Employees' ? 'staff' : null);
 
   return (
     <div className="space-y-8">
@@ -34,12 +36,12 @@ export default async function PrivacyCentre({ params }: { params: Promise<{ org:
         </Callout>
       )}
 
-      <section aria-label="What would you like to do?">
+      <section aria-label="What would you like to do?" data-tour="privacy-rights">
         <div className="grid gap-3 sm:grid-cols-2">
           {RIGHTS.map((r) => (
             <Link
               key={r.type}
-              href={`${demoPath('p', org.slug, 'request')}?type=${r.type}`}
+              href={r.type === 'withdraw' && notices.length ? demoPath('p', org.slug, 'withdraw') : `${demoPath('p', org.slug, 'request')}?type=${r.type}`}
               className="group flex flex-col rounded-lg border border-[var(--ds-border)] bg-white p-4 transition-colors hover:border-[var(--ds-accent-border)] hover:bg-[var(--ds-accent-weak)]"
             >
               <span className="flex items-baseline justify-between gap-3">
@@ -57,18 +59,24 @@ export default async function PrivacyCentre({ params }: { params: Promise<{ org:
         <div className="rounded-lg border border-[var(--ds-border)] bg-white p-4">
           <p className="ds-meta text-[var(--ds-text-3)]">Our notices</p>
           <ul className="mt-2 space-y-2 text-[13px]">
-            <li className="flex items-baseline justify-between gap-3">
-              <span>Notice to job applicants</span>
-              <span className="ds-figure text-[12px] text-[var(--ds-text-3)]">{notice}</span>
-            </li>
-            <li className="flex items-baseline justify-between gap-3">
-              <span>Notice to employees</span>
-              <span className="ds-figure text-[12px] text-[var(--ds-text-3)]">v2</span>
-            </li>
+            {notices.length === 0 && <li className="text-[var(--ds-text-3)]">Not published yet.</li>}
+            {notices.map((n) => {
+              const v = published(n)!;
+              const page = noticePage(n.audience);
+              return (
+                <li key={n.id} className="flex items-baseline justify-between gap-3">
+                  {page ? (
+                    <Link href={demoPath('p', org.slug, page)} className="font-medium text-[var(--ds-accent-hover)] hover:underline">{n.title}</Link>
+                  ) : (
+                    <span>{n.title}</span>
+                  )}
+                  <span className="ds-figure shrink-0 text-[12px] text-[var(--ds-text-3)]">v{v.v} · {v.languages.map((l) => LANG_NAME[l.lang]).join(', ')}</span>
+                </li>
+              );
+            })}
           </ul>
-          <p className="mt-2 text-[12px] text-[var(--ds-text-3)]">In {PRIVACY_CENTRE.languages.join(', ')}.</p>
         </div>
-        <div className="rounded-lg border border-[var(--ds-border)] bg-white p-4">
+        <div id="board" className="rounded-lg border border-[var(--ds-border)] bg-white p-4">
           <p className="ds-meta text-[var(--ds-text-3)]">Contact</p>
           <p className="mt-2 text-[13px]">{PRIVACY_CENTRE.contactEmail}</p>
           {PRIVACY_CENTRE.grievanceOfficer && (

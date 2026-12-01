@@ -47,6 +47,10 @@ export type Gap = {
   due: string;
   evidence: string | null;
   basis?: EvidenceBasis;
+  /** Raised by a rule on this session's register edits — not on the report as recorded. */
+  live?: boolean;
+  /** Its rule no longer fires after this session's edits: it can close once the client confirms. */
+  cleared?: boolean;
 };
 
 /**
@@ -258,23 +262,111 @@ export type ComplianceDoc = {
 /** An artefact in the evidence pack, generated from the register. */
 export type EvidenceItem = { name: string; status: 'Generated' | 'Review pending' | 'Incomplete' | 'Not started'; detail: string; ts: string };
 
+/**
+ * The consent side as counted across the whole ledger — the console lists only
+ * the latest records; these are the totals behind them, as last recorded.
+ */
 export type ConsentSummary = {
+  /** Records in the ledger, all time. */
+  records: number;
   activeCandidate: number;
   withdrawn: number;
   expiredClock: number;
   pendingErasureTasks: number;
   employeeExceptions: number;
-  noticeVersion: string;
-  languages: string[];
 };
-export type ConsentRow = {
-  ts: string;
+
+/** A language a notice is offered in: English or an Eighth Schedule language (s.5(3)). */
+export type Lang = 'en' | 'hi' | 'mr' | 'kn' | 'te';
+
+/**
+ * One separately acceptable purpose on a notice — what a consent is given for.
+ * Recorded against a RoPA activity, so withdrawing it erases from that
+ * activity's systems; a programme the register holds no activity for names its
+ * systems itself.
+ */
+export type NoticePurpose = {
+  id: string;
+  /** As the principal reads it. `{clock}` stands for the clock, e.g. "Keep my details … for {clock}". */
+  label: string;
+  /** For one-line lists: "Talent pool {clock}". */
+  short: string;
+  activity: string | null;
+  /** Where its data sits, when no activity records it. */
+  systems?: string[];
+  /** What is erased when it is withdrawn, e.g. "talent-pool record". */
+  erase: string;
+  /** The owner role who erases it. */
+  owner: string;
+  /** Needed to take part at all (screening, to apply) — still ticked by the principal, never pre-ticked. */
+  required: boolean;
+  /** When consent runs out on its own — a talent-pool period. Unset: until withdrawn. */
+  clock?: string;
+};
+
+/** One data item on a notice, with the purpose it is collected for (Rule 3: item by item). */
+export type NoticeItem = { item: string; purpose: string };
+
+export type NoticeVersion = {
+  v: number;
+  status: 'Draft' | 'Published' | 'Superseded';
+  /** When drafted (a draft) or published. */
+  at: string;
+  by: string;
+  /** Who signed it off — a published version only. */
+  approver?: string;
+  /** What changed from the version before. */
+  note: string;
+  items: NoticeItem[];
+  purposes: NoticePurpose[];
+  /** Each language, and whether a native reader has checked it or it is machine-drafted, awaiting proofreading. */
+  languages: { lang: Lang; reviewed: boolean }[];
+  /** Fingerprint of the published text, pinned into every consent given under it. */
+  hash?: string;
+};
+
+/** A notice the client publishes, versioned: published versions never change; a new one supersedes them. */
+export type Notice = {
+  id: string;
+  title: string;
+  audience: 'Candidates' | 'Employees' | 'Prospects';
+  /** Where principals meet it. */
+  channel: string;
+  /** The client-side owner role. */
+  owner: string;
+  /** Newest first. */
+  versions: NoticeVersion[];
+};
+
+/**
+ * One entry in the consent ledger — append-only and hash-chained: each record
+ * carries the hash of the one before it, so a changed or removed record breaks
+ * the chain. Withdrawal and expiry are new records, never edits.
+ */
+export type ConsentRecord = {
+  id: string;
+  at: string;
   principal: string;
-  type: 'Candidate' | 'Employee';
-  purposes: string;
+  /** How the principal is known — what the withdrawal page matches on. */
+  contact: string;
+  type: 'Candidate' | 'Employee' | 'Prospect';
   notice: string;
-  lang: string;
-  action: 'Granted' | 'Withdrawn' | 'Clock expired';
+  version: number;
+  /** Purpose ids on that notice version. */
+  purposes: string[];
+  lang: Lang;
+  action: 'Granted' | 'Withdrawn' | 'Expired';
+  channel: 'Careers page' | 'Privacy centre' | 'Employee self-service' | 'Website form' | 'Retention clock';
+  /** Request metadata — null for a record the platform writes itself (a clock expiring). */
+  ip: string | null;
+  agent: string | null;
+  /** Dependants under 18, and the employee's attestation as their parent or lawful guardian (s.9). */
+  guardian?: { minors: string[]; attested: boolean };
+  /** The erasure work a withdrawal or expiry raised: the tasks' source ref. */
+  raised?: string;
+  /** The hash of the record before it, and this record's own. */
+  prev: string;
+  hash: string;
 };
 
 /** The client's hosted privacy centre and request inbox. */
@@ -357,9 +449,11 @@ export type ClientData = {
 
   consent: {
     summary: ConsentSummary;
-    ledger: ConsentRow[];
-    /** Purposes that need consent rather than the employment exemption. */
-    employeeConsentPurposes: string[];
+    notices: Notice[];
+    /** The latest records, newest first; `summary` counts the whole ledger. */
+    ledger: ConsentRecord[];
+    /** The hash the oldest listed record chains back to — the records before it. */
+    anchor: string;
   } | null;
 
   /** Overview: module completion, as the consultant last assessed it. */

@@ -24,7 +24,7 @@ export default async function Gaps({ params }: { params: Promise<{ org: string }
         }
       />
 
-      <Panel flush>
+      <Panel flush tour="gaps-list">
         <FindingsList org={org.slug} />
       </Panel>
 

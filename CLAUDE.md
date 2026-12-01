@@ -16,6 +16,31 @@ npx eslint <paths>   # lint the files you changed
 `src/modules/web/components/CookieConsent.tsx` has two pre-existing lint errors,
 so `npx eslint src` fails on files you did not touch. Lint changed paths instead.
 
+## Tour narration — Claude regenerates it after every demo change
+
+The guided tour's narration is recorded audio, not live speech. A card whose words have changed plays
+**silently** (its clip no longer matches its text) until the narration is regenerated. The user does not run
+this: Claude does, every time the demo changes, as part of that change.
+
+- **When:** after any change that touches the tour — a card's `title`, `body` or `spoken` in
+  `src/modules/app/dpdp/tour.ts`; steps added, removed or reordered; `speakable`, `NARRATION_VOICE`,
+  `NARRATION_PAUSES` or `PRONOUNCE` in `src/modules/app/dpdp/tourNarration.ts`. And after any demo change that
+  alters what a card describes (a figure, a name, a flow): rewrite the card first, then regenerate. When a page the
+  tour visits changes, also check its steps still find their `data-tour` targets.
+- **How:** from the repo root —
+
+  ```bash
+  ../../firma-one/firm-bz/frontend/scripts/tour-narration/.venv/bin/python scripts/tour-narration/generate.py
+  ```
+
+  It remakes only the clips whose text changed (`--force` remakes every one), removes clips no step uses, and
+  rewrites `src/modules/app/dpdp/tourNarration.manifest.json`. It runs on firma.bz's Python setup on this Mac
+  (Kokoro 0.9.4; espeak-ng and ffmpeg from Homebrew). If that is missing, create the local venv the script's
+  docstring describes (`scripts/tour-narration/.venv`, gitignored) and run it with that Python instead.
+- **Then:** commit the changed clips in `public/dpdp-tour/narration/` and the manifest with the demo change. The
+  script ends with "N made, M unchanged, K removed"; "0 made" after a wording change means the change did not
+  reach the card text.
+
 ## Structure: two modules, one codebase
 
 ```
@@ -26,9 +51,11 @@ src/app/                 routes only — keep page files thin
   app/                   datasentry.in/app/*  product layout: console.css, noindex
     dpdp-demo/           the clickable DPDP mock
       (console)/         consultant console — sign-in gate + DemoShell; inbox, assigned, [org]/<module>
-      (public)/p/[org]/  client-branded public pages: privacy centre, request, incident report
+      (public)/p/[org]/  client-branded public pages: privacy centre, request, incident report, apply (candidate
+                         consent), staff (employee consents), withdraw
 src/modules/web/         marketing components
-src/modules/app/ui/      console design system: ui.tsx, Brand.tsx, Icons.tsx, console.css
+src/modules/app/ui/      console design system: ui.tsx, Brand.tsx, Icons.tsx, console.css; sessionStore (per-session
+                         state, synced across tabs), demoActions (named page steps), tour/ (guided tour engine)
 src/modules/app/dpdp/    the DPDP product
   components/            shell, sign-in, data map, countdowns, discovery interview, command palette
   types.ts               every domain type, incl. ClientData (the shape a live data layer returns)
@@ -41,9 +68,22 @@ src/modules/app/dpdp/    the DPDP product
   workStatus.ts          finding/task/request statuses and severities → WorkRow glyphs (with hover labels)
   inbox.ts               the inbox: others' changes and comments across clients; unread state per viewer
   assigned.ts            the consultant's work across clients (requests, intimations, reviews, check-ins…)
-  flowGraph.ts           the data flow map, generated from the register: zones from hosting, basis from the
-                         RoPA activity, findings from rules (no DPA, no basis); register edits applied first
-  registerEdits.ts       this session's register edits (sessionStorage) — the RoPA writes, the map reads
+  flowGraph.ts           the rule engine on the register + the data flow map: zones from hosting, basis from the
+                         RoPA activity; rules on activities (no basis; consent with no published notice) and
+                         flows (no DPA); `liveGaps` = the gap report with this session's edits evaluated
+  registerEdits.ts       this session's register edits (activities, parties, notice versions) — the RoPA and the
+                         notice pages write, the map / gap report / consent pages read
+  consent.ts             the consent ledger's logic: hash chain + verify, notice coverage, what a principal still
+                         consents to, the erasure tasks a withdrawal raises (per system in the register)
+  consentLedger.ts       consents given/withdrawn this session on the public pages, chained onto the recorded ledger
+  tasksLive.ts           fulfilment tasks as they stand: recorded + raised by this session's withdrawals + attestations
+  demoState.ts           resetDemo() — every session change back to the data as recorded (the tour starts here)
+  i18n.ts                the public consent pages' own words in hi/mr/kn/te; `translator` falls back to English
+  tour.ts                the guided tour: 11 chapters, the pitch end to end (overview → discovery, live → register →
+                         map → gaps → consent → loophole → rights → breach → proof → how DataSentry runs it), covering
+                         every sidebar item; copy + targets + actions
+  tourNarration.ts       the tour's recorded narration: voice (Kokoro af_heart, American), pauses, pinned words,
+                         what each card says aloud, clip lookup (silent when a card's words changed since)
   routes.ts              DEMO_BASE + demoPath()
   time.ts                IST formatting; parseDisplayDate/relativeTo for "due in 3 days"
   useNow.ts              the real clock (shared per tick rate), null while hydrating
@@ -51,6 +91,7 @@ src/modules/app/dpdp/    the DPDP product
     clients.ts           the facade: ORGS (with counts computed from data), findOrg/getOrg, clientData,
                          clientTheme, currentUser, TEAM, auditFor, personFor, publicCentre
     quadrant.ts, meridian.ts  per-client datasets; Northstar's lives in data.ts
+    noticeText.ts        the clients' notice text in other languages, keyed by the English
 ```
 
 - **Web and app don't import each other.** Shared needs go through the root layout.
@@ -199,9 +240,64 @@ src/modules/app/dpdp/    the DPDP product
   `transfers` (each recorded against a RoPA activity — no stored basis) in ClientData; `flowGraph(d, edits)`
   derives zones, bases and rule findings (no DPA → s.8(2) High; basis Not determined → s.6/s.4 Medium; reusing
   the gap report's finding when it records the same, else a `New · PA-xx` one). Edits made in the RoPA (lawful
-  basis, retention, a recipient's hosting or contract — the activity sheet's "Recipients and transfers") or on
-  the map's side panel go into `registerEdits`; the map, its facts and flagged flows follow, with "N register
-  edits · Reset" on the map. Gaps: ELK should run in a web worker; elkjs is EPL-2.0 — check before shipping.
+  basis, retention, a recipient's hosting or contract — the activity sheet's "Recipients and transfers"), on
+  the map's side panel or on a notice go into `registerEdits`; the map, its facts and flagged flows, the gap
+  report (raised findings marked "Raised this session", recorded ones whose rule stopped firing "Rule no longer
+  fires") and the RoPA's figures follow, with "N register edits · Reset" on the map. Gaps: ELK should run in a web worker; elkjs is EPL-2.0 — check before shipping.
+- **Notice & consent** (`[org]/consent`, `ConsentDesk.tsx`) is a worklist page: facts, the notices (each a
+  document page at `[org]/consent/notices/[id]`, `NoticeEditor.tsx`: versions, a preview per language, the draft
+  edited in place, publish behind a confirm), the ledger (FilterBar + WorkRows; a record opens in a Sheet with its
+  evidence — IP, device, notice fingerprint, its hash and the one it chains to) and "Withdrawal does something"
+  (erasure work per withdrawal/expiry). Notices are `Notice` → `NoticeVersion` (published never changes; a draft
+  is a new version) → `NoticePurpose` (one per separately acceptable choice, recorded against a RoPA activity —
+  that is what withdrawal erases from — never pre-ticked). Records are `ConsentRecord`s: append-only, hash-chained
+  (`consent.ts` — a fast in-browser stand-in; the live ledger is SHA-256 on the server), withdrawal and expiry are
+  new records, never edits. Consent with no published notice covering the activity is a rule finding
+  (s.5(1) read with s.6(1)) — never let a basis edit to Consent clear a finding silently. Not a registered Consent
+  Manager (Rule 4) and no cookie CMP — scope doc.
+- **The client's public consent pages** (`p/[org]/apply`, `/staff`, `/withdraw`) render the notice through
+  `NoticeView` — the same component as the console preview, so what is reviewed is what is published. Language is
+  the visitor's choice (`PublicLanguage.tsx`, remembered); a line with no translation shows in English (marked in
+  the console preview, counted on the notice page). Withdrawal is as easy as consent (s.6(4)): find by email,
+  employee ID or reference (`?who=`), untick, done — and the page says where the data will be erased. Dependants
+  under 18 take a guardian *attestation* (s.9), recorded as attested, never as verified.
+- **Session state is shared across tabs.** Register edits, consents and attestations live in `ui/sessionStore`
+  (sessionStorage + BroadcastChannel): a public page opened beside the console shows the same data, and each
+  write appears in both. **The tour's place is not** (`shared: false`): shared, every open tab would run the tour
+  and play its narration at once. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
+  and starting the tour call `resetDemo()`.
+- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: eleven
+  chapters walking a firm from first interview to compliance file and the consultant's cross-client view, opening
+  on a scene-setting card and closing on what the programme covers. Every sidebar item is in it — keep it that
+  way when the sidebar changes. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
+  SVG-dimmed spotlight (firma's 45%), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
+  in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
+  step has no clip; one clip plays at a time, page-wide). Two modes, Autopilot (plays itself) and Guided (you click
+  Next); the start panel opens on Autopilot every time. **One panel in the
+  bottom-right corner, frosted** (`TourPanel.tsx`): before a run the start (mode cards, Read aloud, Resume, every
+  chapter with its icon, length and seen-ring), during a run the outline (n of N, mode pill + Pause, run progress,
+  chapters with the current one open to its steps; rings fill on the step clock, ticks once seen; folds itself when
+  the target would sit under it; hidden below 1024px), after a run the ending (Replay / Done / Talk to DataSentry,
+  or on to the next chapter). The step card (firma's layout): a time bar in Autopilot, the chapter above the title,
+  read-aloud and close, "n of m · Skip tour", Back and the step's action or Next. State and the step clock live in
+  `state.ts` (session store, `ds-tour-v2`). A step's `act` runs through the page's own
+  handlers (`useDemoAction` in `ui/demoActions.ts`), so the tour does what a person would — never DOM-poke a page
+  from the tour. It crosses the console and the public layouts: state in the session store, a `DemoTour` mounted
+  **in place** (not portalled — a portal lands in the outgoing page's root on navigation) in each layout's
+  `.demo-root`. Entry: the header's Tour button, the account menu, the consent page, `?tour=<chapter>`. Narration
+  copy: benefit first, then how; plain words; `spoken` only where the written form reads badly aloud. New pages a
+  chapter visits need `data-tour` targets and demo actions for anything the tour does there.
+- **Narration clips** are made, not live — regenerate them after every demo change (see "Tour narration" under
+  Commands). The generator reads the cards through `export-text.mjs`, so the voice always says what the card
+  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much). One pinned
+  pronunciation in `PRONOUNCE`: `live` as in "live TV" (Kokoro read "runs the interview live" as the verb). A pin
+  applies to the word on every card, so write around a word used the other way; a clip's fingerprint counts only
+  the pins its text uses, so a new pin remakes just the clips that say it. Listen for words like it (heteronyms:
+  read, record, lead) when a card changes.
+- **The tour answers the interview itself.** The discovery chapter fills Meridian's sample answers
+  (`SAMPLE_ANSWERS`, `SAMPLE_SECTION2`, `SAMPLE_SECTION3` in `mock/interview.ts`) as each card comes up — typed,
+  ticked, then one answer at a time so the draft builds while the card is read. A visitor never types; the card's
+  buttons are only the consultant's own clicks (generate a section, close, send to the register).
 - **Motion** (tokens and keyframes at the end of `console.css`): quick, subtle, transform/opacity only,
   ease-out in and faster out, all off under reduced motion. Every page eases in (`ds-page-in`: title,
   then body 40ms behind, a 4px rise over `--ds-dur-page` 200ms — keep it that short). Headline numbers
@@ -248,6 +344,20 @@ src/modules/app/dpdp/    the DPDP product
   (interview, check-in), *observed* (consultant walkthrough) or *attested* (owner, on a task) — label it
   with `BasisTag`, and never present an attestation as verified.
 - **Timestamps from user actions** use `time.ts` inside event handlers, never during render.
+- **The discovery interview** (`mock/interview.ts`, `DiscoveryInterview.tsx`) asks 15 seed questions — entity,
+  headcount, offices (incl. abroad, s.3), systems, role (client's instructions or ours, per process), the offshore
+  exemption as **two** questions (contract with a person outside India; people outside India — both must hold),
+  children and guardians (s.9), volume and sensitivity (SDF risk, s.10), hosting and transfers (s.16), processors
+  (s.8(2)), breach history and procedure, existing frameworks, departments. Rules: the exemption note always says
+  what still applies (s.8(1) accountability, s.8(5) security safeguards); the firm's own employees, candidates and
+  vendors are never exempt, so an exemption answer never prunes HR branches; every multi-select has "Don't know",
+  which is recorded as a **gap** (its own rule kind), never as a No. Security safeguards are s.8(5), not s.8(4).
+  A sticky, carousel-style section rail tracks the interview (one segment per section, filling as answers come
+  in, the section in view highlighted, click or arrows to move; pages mark such bars `data-tour-sticky` so the tour
+  scrolls clear of them). The register draft builds live as answers come in; "Send the draft to the register" (`draftRegister` → the
+  register edits' `added`) puts it in the client's RoPA, every row AI-suggested, bases as the ITES pack suggests,
+  retention "Not stated", roles from the rules — so a client in discovery (Meridian) gets a draft register
+  (`DraftRegister.tsx`) that the rule engine already reads. Its other modules stay "Starts after discovery".
 - **Model fills fields; the rule engine draws conclusions.** Copy and UI in the mock keep
   that line: AI-suggested content carries provenance; findings cite a provision.
 - **Statutory citations need Gazette verification** before any generated document is
@@ -268,3 +378,4 @@ src/modules/app/dpdp/    the DPDP product
 
 - `main` deploys to production (datasentry.in) via Vercel. Merging a PR puts it live.
 - Commit to a branch and open a PR to `main`; run `npm run build` first.
+- A demo change ships with its narration: regenerate the tour's clips (see "Tour narration") before committing.

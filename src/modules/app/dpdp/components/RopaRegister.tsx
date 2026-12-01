@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { auditFor, clientData, currentUser, getOrg } from '@/modules/app/dpdp/mock/clients';
-import { CONTRACTS, REGIONS, REGION_NAME, applyEdits } from '@/modules/app/dpdp/flowGraph';
+import { CONTRACTS, REGIONS, REGION_NAME, applyEdits, findingsOn, liveGaps } from '@/modules/app/dpdp/flowGraph';
+import { noticesFor, published } from '@/modules/app/dpdp/consent';
 import { editActivity, editParty, useRegisterEdits } from '@/modules/app/dpdp/registerEdits';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { formatIst } from '@/modules/app/dpdp/time';
@@ -17,10 +18,11 @@ import AuditTimeline from './AuditTimeline';
 import When from './When';
 import Discussion from './Discussion';
 import { useToast } from '@/modules/app/ui/Toast';
+import { useDemoAction } from '@/modules/app/ui/demoActions';
 import { useTableView, type Sort, type View } from '@/modules/app/ui/useTableView';
 import { ProvenanceTag } from '@/modules/app/dpdp/components/Tags';
 import {
-  CiteLink, FilterInput, SortHead, TableWrap, Tag, Td, Th, ViewTabs,
+  Card, CiteLink, Fact, Facts, FilterInput, SortHead, TableWrap, Tag, Td, Th, ViewTabs,
 } from '@/modules/app/ui/ui';
 
 /**
@@ -84,12 +86,11 @@ const editable =
 
 export default function RopaRegister({ org }: { org: string }) {
   const d = clientData(org);
-  const GAPS = d.gaps;
   const toast = useToast();
   // The register as recorded, with this session's edits — the same edits the
   // data flow map reads, so a change here shows there.
   const edits = useRegisterEdits(org);
-  const { activities: rows, parties } = applyEdits(d, edits);
+  const { activities: rows, parties, notices } = applyEdits(d, edits);
   const [logged, setLogged] = useState<AuditEntry[]>([]);
   const [editing, setEditing] = useState<{ id: string; field: 'basis' | 'retention' } | null>(null);
   const [draft, setDraft] = useState('');
@@ -100,19 +101,37 @@ export default function RopaRegister({ org }: { org: string }) {
     setEditing(null);
     const from = a[field];
     if (!value.trim() || value === from) return;
+    // What the rule engine makes of it: the activity's findings before and after the edit.
+    const next = { ...edits, activities: { ...edits.activities, [a.id]: { ...edits.activities[a.id], [field]: value } } };
+    const before = findingsOn(d, edits, a.id).map((g) => g.id);
+    const after = findingsOn(d, next, a.id);
     editActivity(org, a.id, { [field]: value, provenance: 'consultant_reviewed' });
     const label = field === 'basis' ? 'Lawful basis' : 'Retention';
     setLogged((es) => [{ at: formatIst(new Date()), who: currentUser.name, ref: a.id, what: `${label} edited in the register`, change: { field: label, from, to: value } }, ...es]);
 
-    const bad = field === 'basis' ? 'Not determined' : 'Not stated';
-    const finding = GAPS.find((g) => g.activity.startsWith(a.id));
-    if (value === bad) toast(`Finding raised on ${a.id}`, `${label} is ${bad.toLowerCase()} — the rule engine opens a finding until it is set.`);
-    else if (from === bad) toast(`${finding ? finding.id : 'The finding'} can close`, `${label} for ${a.id} is now “${value}”. It closes when the client confirms.`);
+    const raised = after.filter((g) => !before.includes(g.id));
+    const cleared = before.filter((id) => !after.some((g) => g.id === id));
+    if (raised.length) {
+      toast(
+        `Finding raised — ${raised[0].id}`,
+        `${raised[0].title} (${raised[0].provision}).${cleared.length ? ` ${cleared.join(', ')} no longer fires — but consent needs a notice first.` : ''}`,
+      );
+    }
+    else if (cleared.length) toast(`${cleared.join(', ')} can close`, `${label} for ${a.id} is now “${value}”. It closes when the client confirms.`);
+    else if (field === 'retention' && value === 'Not stated') toast(`Finding raised on ${a.id}`, 'Retention is not stated — the rule engine opens a finding until it is set.');
     else toast(`${a.id} updated`, `${label}: ${from} → ${value} · marked consultant-reviewed`);
   };
 
+  // The tour's "set PA-12 to Consent": the same edit a click in the table makes.
+  useDemoAction('ropa:basis', (arg) => {
+    const [id, basis] = (arg ?? '').split(':');
+    const a = rows.find((r) => r.id === id);
+    if (a && basis) commit(a, 'basis', basis);
+  });
+
   const open = rows.find((r) => r.id === openId) ?? null;
-  const findings = open ? GAPS.filter((g) => g.activity.startsWith(open.id)) : [];
+  const findings = open ? liveGaps(d, edits).filter((g) => g.activity.startsWith(open.id)) : [];
+  const covering = open ? noticesFor(notices, open.id) : [];
   const history = open ? [...logged.filter((e) => e.ref === open.id), ...auditFor(d, open.id)] : [];
   const transfers = open ? d.transfers.filter((t) => t.activity === open.id) : [];
   const partyById = new Map(parties.map((p) => [p.id, p]));
@@ -186,12 +205,13 @@ export default function RopaRegister({ org }: { org: string }) {
                       onBlur={() => setEditing(null)}
                       onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
                       aria-label={`Lawful basis for ${a.id}`}
+                      data-tour={`basis-${a.id}`}
                       className="h-8 rounded-md border border-[var(--ds-accent)] bg-white px-1.5 text-[12px] outline-none"
                     >
                       {BASES.map((b) => <option key={b}>{b}</option>)}
                     </select>
                   ) : (
-                    <button type="button" className={editable} onClick={() => setEditing({ id: a.id, field: 'basis' })} title="Click to change">
+                    <button type="button" className={editable} onClick={() => setEditing({ id: a.id, field: 'basis' })} title="Click to change" data-tour={`basis-${a.id}`}>
                       <BasisText basis={a.basis} />
                     </button>
                   )}
@@ -268,6 +288,23 @@ export default function RopaRegister({ org }: { org: string }) {
               <SheetField label="Data principals">{open.principals}</SheetField>
               <SheetField label="Data items">{open.items}</SheetField>
               <SheetField label="Lawful basis"><BasisValue basis={open.basis} /></SheetField>
+              {open.basis === 'Consent' && (
+                <SheetField label="Notice">
+                  {covering.length ? covering.map((n, i) => (
+                    <span key={n.id}>
+                      {i > 0 && ', '}
+                      <Link href={demoPath(org, 'consent', 'notices', n.id)} className="hover:text-[var(--ds-accent-hover)] hover:underline">
+                        <span className="ds-id mr-1 text-[12px] text-[var(--ds-text-3)]">{n.id}</span>{n.title} v{published(n)?.v}
+                      </Link>
+                    </span>
+                  )) : (
+                    <span>
+                      <span className="font-medium text-[var(--ds-danger)]">None published</span>{' '}
+                      <Link href={demoPath(org, 'consent')} className="text-[12px] text-[var(--ds-text-2)] hover:text-[var(--ds-accent-hover)]">Add it to a notice →</Link>
+                    </span>
+                  )}
+                </SheetField>
+              )}
               <SheetField label="Retention">
                 <span className={open.retention === 'Not stated' ? 'font-medium text-[var(--ds-danger)]' : ''}>{open.retention}</span>
               </SheetField>
@@ -338,7 +375,7 @@ export default function RopaRegister({ org }: { org: string }) {
                     key={g.id}
                     icon={<PriorityIcon level={SEVERITY_PRIORITY[g.severity]} />}
                     id={g.id}
-                    right={<When date={g.due} />}
+                    right={g.live ? 'raised this session' : g.cleared ? 'rule no longer fires' : <When date={g.due} />}
                   >
                     {g.title}
                   </SheetListItem>
@@ -356,5 +393,50 @@ export default function RopaRegister({ org }: { org: string }) {
         )}
       </Sheet>
     </>
+  );
+}
+
+/** The register's figures under the title, with this session's edits — so they move as the table is edited. */
+export function RopaFacts({ org }: { org: string }) {
+  const d = clientData(org);
+  const { activities } = applyEdits(d, useRegisterEdits(org));
+  const items = activities.reduce((n, a) => n + a.items, 0);
+  const withDpa = d.processors.filter((p) => p.dpa !== 'MISSING' && !p.dpa.startsWith('Standard')).length;
+  const undetermined = activities.filter((a) => a.basis === 'Not determined').length;
+  const processors = new Set(activities.flatMap((a) => a.processors)).size;
+  const exempt = activities.filter((a) => a.role === 'Exempt').length;
+  return (
+    <Facts>
+      <Fact label="Activities" value={activities.length} note={`${exempt} exempt`} />
+      <Fact label="Data items itemised" value={items} note="each item listed, as notices must (Rule 3)" />
+      <Fact label="Processors engaged" value={processors} note={`${withDpa} of ${d.processors.length} have a DPA`} tone={withDpa < d.processors.length ? 'warn' : 'plain'} />
+      <Fact label="Basis not determined" value={undetermined} note="blocks the evidence pack" tone={undetermined ? 'bad' : 'plain'} />
+    </Facts>
+  );
+}
+
+/** How many activities rest on each basis, counted live; the notes are the consultant's. */
+export function BasisCounts({ org }: { org: string }) {
+  const d = clientData(org);
+  const { activities } = applyEdits(d, useRegisterEdits(org));
+  const count = (label: string) =>
+    activities.filter((a) => (label.startsWith('s.7(i) employment') ? a.basis === 's.7(i) employment' : label.startsWith(a.basis))).length;
+  return (
+    <ul className="space-y-2">
+      {d.basisBreakdown.map(({ label, note }) => {
+        const n = count(label);
+        return (
+          <li key={label}>
+            <Card tone={label === 'Not determined' && n ? 'danger' : 'plain'} className="p-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[13px] font-medium">{label}</span>
+                <span className="ds-figure text-[15px]">{n}</span>
+              </div>
+              <p className="mt-0.5 text-[12px] leading-snug text-[var(--ds-text-2)]">{note}</p>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

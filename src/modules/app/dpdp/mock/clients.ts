@@ -9,10 +9,12 @@ import type {
   AuditEntry, ClientData, Org, OrgProfile, PrivacyCentre,
 } from '../types';
 import {
-  ACTIVITIES, AUDIT, BOARD_INTIMATION, CHECK_IN, CLIENT_THEME, COMMENTS, CONSENT_LEDGER, CONSENT_SUMMARY, CONSULTANT,
-  DSRS, EVIDENCE_PACK, GAPS, INCIDENTS, OWNERS, PARTIES, PEOPLE, PRIVACY_CENTRE, PROFILES, QUESTIONNAIRE,
-  SCORE_HISTORY, TASKS, TRANSFERS, WALKTHROUGH, WALKTHROUGH_AGENDA, lastSignIn,
+  ACTIVITIES, AUDIT, BOARD_INTIMATION, CHECK_IN, CLIENT_THEME, COMMENTS, CONSENT_ANCHOR, CONSENT_LEDGER, CONSENT_SUMMARY,
+  CONSULTANT, DSRS, EVIDENCE_PACK, GAPS, INCIDENTS, NOTICES, OWNERS, PARTIES, PEOPLE, PRIVACY_CENTRE, PROFILES,
+  QUESTIONNAIRE, SCORE_HISTORY, TASKS, TRANSFERS, WALKTHROUGH, WALKTHROUGH_AGENDA, lastSignIn,
 } from './data';
+import { chain, fingerprint, seal } from '../consent';
+import { NOTICE_TEXT } from './noticeText';
 import { MERIDIAN } from './meridian';
 import { QUADRANT } from './quadrant';
 
@@ -46,14 +48,9 @@ const NORTHSTAR: ClientData = {
   boardIntimation: BOARD_INTIMATION,
   consent: {
     summary: CONSENT_SUMMARY,
-    ledger: CONSENT_LEDGER,
-    employeeConsentPurposes: [
-      'Candidate screening and background verification',
-      'Dependant enrolment in the group policy, including 61 minors',
-      'Employee photographs used in marketing',
-      'Optional wellness programme participation',
-      'Alumni communications after exit',
-    ],
+    notices: seal(NOTICES),
+    ledger: chain(CONSENT_LEDGER, fingerprint(CONSENT_ANCHOR)),
+    anchor: fingerprint(CONSENT_ANCHOR),
   },
   progress: [
     { module: 'Scope & role register', seg: 'ropa', pct: 86, note: '19 activities mapped, 25 questions open' },
@@ -123,6 +120,9 @@ export const getOrg = (slug: string): Org => findOrg(slug) ?? ORGS[0];
 
 /** The client's brand colours, for white-labelled public pages and the client mark. */
 export const clientTheme = (slug: string) => CLIENT_THEME[slug] ?? CLIENT_THEME.northstar;
+
+/** The clients' notices in their other languages, keyed by the English text. */
+export const noticeText = NOTICE_TEXT;
 
 /** The signed-in consultant. */
 export const currentUser = CONSULTANT;

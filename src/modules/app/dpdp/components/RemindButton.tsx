@@ -13,7 +13,7 @@ export default function RemindButton({ person, what, size = 'sm' }: { person: st
     <button
       type="button"
       onClick={() => toast(`Reminder sent to ${person}`, `${what} · ${formatIst(new Date())} · in this mock nothing is emailed`)}
-      className={`rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-panel)] font-medium text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)] ${
+      className={`whitespace-nowrap rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-panel)] font-medium text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)] ${
         size === 'md' ? 'h-8 px-3 text-[13px]' : 'px-2.5 py-1 text-[12px]'
       }`}
     >
