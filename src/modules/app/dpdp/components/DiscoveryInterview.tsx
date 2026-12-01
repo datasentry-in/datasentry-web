@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Org } from '@/modules/app/dpdp/types';
 import {
-  CALL_META, SAMPLE_ANSWERS, SAMPLE_SECTION2, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
+  CALL_META, SAMPLE_ANSWERS, SAMPLE_SECTION2, SAMPLE_SECTION3, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
 import { addActivities } from '@/modules/app/dpdp/registerEdits';
 import { useDemoAction } from '@/modules/app/ui/demoActions';
@@ -18,6 +18,13 @@ import {
 /* --------------------------------------------------------------- controls */
 
 type Update = Answers[string] | ((prev: Answers[string] | undefined) => Answers[string]);
+
+/** An answer given — text that isn't blank, or at least one choice. */
+const filled = (v: Answers[string] | undefined) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) && v.length > 0);
+/** A sample answer still being typed or ticked in: the start of it, but not all of it. */
+const partOf = (v: Answers[string] | undefined, want: Answers[string]) =>
+  typeof v === 'string' ? typeof want === 'string' && v !== want && want.startsWith(v)
+    : Array.isArray(v) && Array.isArray(want) && v.length < want.length && v.every((x, i) => want[i] === x);
 
 function Field({ q, value, onChange }: { q: Question; value: Answers[string] | undefined; onChange: (v: Update) => void }) {
   const input =
@@ -353,11 +360,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
 
   const set = (id: string) => (v: Update) =>
     setAnswers((a) => ({ ...a, [id]: typeof v === 'function' ? v(a[id]) : v }));
-  const answeredCount = (qs: Question[]) =>
-    qs.filter((q) => {
-      const v = answers[q.id];
-      return (typeof v === 'string' && v.trim() !== '') || (Array.isArray(v) && v.length > 0);
-    }).length;
+  const answeredCount = (qs: Question[]) => qs.filter((q) => filled(answers[q.id])).length;
 
   const s1Done = answeredCount(SECTION_1) >= 6 && Boolean(answers.systems) && Boolean(answers.role) && Boolean(answers.offshore_contract);
   const s2Done = section2 ? answeredCount(section2.questions) >= Math.ceil(section2.questions.length / 2) : false;
@@ -393,35 +396,75 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     toast(`${rows.length} draft activities in ${org.name.split(' ')[0]}’s register`, 'Every row is AI-suggested until a consultant reviews it and the client confirms it.');
   };
 
-  // The tour's "do it for me", answered as a person would: the description typed in, the systems
-  // ticked one by one, the rest of the sample helpdesk's answers, the engine's next sections.
+  // The tour answers with the sample helpdesk's answers — a visitor never types. Each step fills its
+  // part as its card is read: the description typed in, the systems ticked one by one, then the rest
+  // of a section one answer at a time, so the draft register visibly builds. The engine's next
+  // sections and the close are the consultant's clicks.
+  const stop = () => {
+    if (typing.current) clearInterval(typing.current);
+    typing.current = null;
+  };
   useDemoAction('interview:type', (id) => {
     if (!id) return;
-    if (typing.current) clearInterval(typing.current);
+    stop();
     const want = SAMPLE_ANSWERS[id];
     let n = 0;
     typing.current = window.setInterval(() => {
       if (typeof want === 'string') {
         n = Math.min(want.length, n + 5);
         setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
-        if (n >= want.length && typing.current) clearInterval(typing.current);
+        if (n >= want.length) stop();
       } else {
         n += 1;
         setAnswers((a) => ({ ...a, [id]: want.slice(0, n) }));
-        if (n >= want.length && typing.current) clearInterval(typing.current);
+        if (n >= want.length) stop();
       }
     }, typeof want === 'string' ? 35 : 170);
   });
-  useDemoAction('interview:fill', () => setAnswers((a) => ({ ...SAMPLE_ANSWERS, ...a, what: SAMPLE_ANSWERS.what, systems: SAMPLE_ANSWERS.systems })));
-  useDemoAction('interview:generate', () => phase === 's1' && generate2());
-  useDemoAction('interview:s2', () => {
-    if (!section2) return;
-    const next = { ...answers, ...SAMPLE_SECTION2 };
-    setAnswers(next);
-    setSection3(buildSection3(next));
-    setPhase('gen3');
+  /** The sample's answers to these questions, under any answer already given (a half-typed sample one is finished). */
+  const withSample = (a: Answers, sample: Answers, ids: string[]): Answers => {
+    const out = { ...a };
+    for (const id of ids) if (sample[id] !== undefined && (!filled(a[id]) || partOf(a[id], sample[id]))) out[id] = sample[id];
+    return out;
+  };
+  /** Answer the questions still blank, one at a time. */
+  const answerFrom = (sample: Answers, qs: Question[]) => {
+    stop();
+    const ids = qs.map((q) => q.id).filter((id) => sample[id] !== undefined);
+    const typed = ids.filter((id) => filled(answers[id]) && partOf(answers[id], sample[id]));
+    const blank = ids.filter((id) => !filled(answers[id]));
+    if (typed.length) setAnswers((a) => withSample(a, sample, typed));
+    let i = 0;
+    if (!blank.length) return;
+    typing.current = window.setInterval(() => {
+      const id = blank[i++];
+      setAnswers((a) => (filled(a[id]) ? a : { ...a, [id]: sample[id] }));
+      if (i >= blank.length) stop();
+    }, 240);
+  };
+  useDemoAction('interview:fill', () => answerFrom(SAMPLE_ANSWERS, SECTION_1));
+  useDemoAction('interview:answer2', () => section2 && answerFrom(SAMPLE_SECTION2, section2.questions));
+  useDemoAction('interview:answer3', () => section3 && answerFrom(SAMPLE_SECTION3, section3.questions));
+  // The next section, from the section answered in full — however quickly the visitor clicked on.
+  useDemoAction('interview:generate', () => {
+    stop();
+    if (phase === 's1') {
+      const next = withSample(answers, SAMPLE_ANSWERS, SECTION_1.map((q) => q.id));
+      setAnswers(next);
+      setSection2(buildSection2(next));
+      setPhase('gen2');
+    } else if ((phase === 'gen2' || phase === 's2') && section2) {
+      const next = withSample(answers, SAMPLE_SECTION2, section2.questions.map((q) => q.id));
+      setAnswers(next);
+      setSection3(buildSection3(next));
+      setPhase('gen3');
+    }
   });
-  useDemoAction('interview:close', () => setPhase('done'));
+  useDemoAction('interview:close', () => {
+    stop();
+    if (section3) setAnswers((a) => withSample(a, SAMPLE_SECTION3, section3.questions.map((q) => q.id)));
+    setPhase('done');
+  });
   useDemoAction('interview:send', send);
 
   const totalAsked = SECTION_1.length + (section2?.questions.length ?? 0) + (section3?.questions.length ?? 0);

@@ -289,8 +289,15 @@ src/modules/app/dpdp/    the DPDP product
   chapter visits need `data-tour` targets and demo actions for anything the tour does there.
 - **Narration clips** are made, not live — regenerate them after every demo change (see "Tour narration" under
   Commands). The generator reads the cards through `export-text.mjs`, so the voice always says what the card
-  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much); no pinned
-  pronunciations — `PRONOUNCE` exists for when one is needed.
+  says. Voice: `af_heart`, American English (Kokoro's Indian voices mispronounced too much). One pinned
+  pronunciation in `PRONOUNCE`: `live` as in "live TV" (Kokoro read "runs the interview live" as the verb). A pin
+  applies to the word on every card, so write around a word used the other way; a clip's fingerprint counts only
+  the pins its text uses, so a new pin remakes just the clips that say it. Listen for words like it (heteronyms:
+  read, record, lead) when a card changes.
+- **The tour answers the interview itself.** The discovery chapter fills Meridian's sample answers
+  (`SAMPLE_ANSWERS`, `SAMPLE_SECTION2`, `SAMPLE_SECTION3` in `mock/interview.ts`) as each card comes up — typed,
+  ticked, then one answer at a time so the draft builds while the card is read. A visitor never types; the card's
+  buttons are only the consultant's own clicks (generate a section, close, send to the register).
 - **Motion** (tokens and keyframes at the end of `console.css`): quick, subtle, transform/opacity only,
   ease-out in and faster out, all off under reduced motion. Every page eases in (`ds-page-in`: title,
   then body 40ms behind, a 4px rise over `--ds-dur-page` 200ms — keep it that short). Headline numbers

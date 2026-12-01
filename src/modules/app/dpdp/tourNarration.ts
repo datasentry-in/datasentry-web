@@ -26,10 +26,17 @@ export const NARRATION_PAUSES = { sentence: 0.25, clause: 0.15, comma: 0.1 };
 
 /**
  * Words pinned to a pronunciation, as Kokoro phonemes for each pronunciation set ('a' American,
- * 'b' British) — e.g. `data: 'dˈɑTə'`. The generator marks each one in the text. None are pinned:
- * Kokoro's own pronunciation is used throughout. Changing them remakes every clip.
+ * 'b' British) — e.g. `data: 'dˈɑTə'`. The generator marks each one, as a whole word, wherever a card
+ * says it, so pin only a word the tour uses one way. Changing a pin remakes the clips that say it.
+ *
+ * - `live`: as in "live TV", never the verb — Kokoro reads "runs the interview live" as "to live".
+ *   (Where a card needs the verb, write "reside" or the like.)
  */
-export const PRONOUNCE: Record<'a' | 'b', Record<string, string>> = { a: {}, b: {} };
+export const PRONOUNCE: Record<'a' | 'b', Record<string, string>> = { a: { live: 'lˈIv' }, b: { live: 'lˈIv' } };
+
+/** The pins a text uses: only those count towards its clip's fingerprint. */
+const pinsIn = (text: string) =>
+  Object.fromEntries(Object.entries(PRONOUNCE[NARRATION_VOICE.lang]).filter(([word]) => new RegExp(`\\b${word}\\b`, 'i').test(text)));
 
 /** Where the clips are served from. */
 const BASE = '/dpdp-tour/narration';
@@ -61,7 +68,7 @@ function fnv(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
-const hashOf = (text: string) => fnv(JSON.stringify([NARRATION_VOICE, NARRATION_PAUSES, PRONOUNCE[NARRATION_VOICE.lang], text]));
+const hashOf = (text: string) => fnv(JSON.stringify([NARRATION_VOICE, NARRATION_PAUSES, pinsIn(text), text]));
 
 /** A step's clip name: its chapter and its place in it, from 1 ("consent-3"). */
 export const narrationKey = (chapter: string, n: number) => `${chapter}-${n + 1}`;

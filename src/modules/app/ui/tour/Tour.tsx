@@ -110,7 +110,8 @@ export default function Tour({
   if (!step) return null;
   return (
     <>
-      {!ending && <Runner steps={steps} state={state} clipFor={clipFor} />}
+      {/* A new run (another chapter picked mid-run) starts its step afresh, even at the same index: go to its page first. */}
+      {!ending && <Runner key={chosen} steps={steps} state={state} clipFor={clipFor} />}
       <TourCorner chapters={chapters} icons={icons} steps={steps} state={state} start={start} target={ending ? undefined : step.target} ending={ending} />
     </>
   );

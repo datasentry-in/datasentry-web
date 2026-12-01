@@ -987,6 +987,17 @@ export const SAMPLE_SECTION2: Answers = {
   labour_records: 'unsure',
 };
 
+/** Section 3 answers for the sample helpdesk — whichever follow-ups section 2 opened. */
+export const SAMPLE_SECTION3: Answers = {
+  s3_ats_volume: 'export',
+  s3_bgv_name: 'AuthBridge — PAN, Aadhaar, education certificates and past employers',
+  s3_alumni_source: 'exit',
+  s3_guardian: 'email',
+  s3_msa: 'Head of Legal — the MSAs sit in a restricted SharePoint folder',
+  s3_labour_owner: 'The Admin manager, through our labour-law consultant in Chennai',
+  s3_clean: 'Nothing else that we know of',
+};
+
 /** What the ITES domain pack knows about each proposed row: department, purpose, its usual basis and where it runs. */
 const PACK: Record<string, { department: string; purpose: string; basis: Basis; systems: string[]; items: number }> = {
   'PA-01': { department: 'Human Resources', purpose: 'Evaluate applicants against open roles', basis: 'Consent', systems: ['Applicant tracking system'], items: 12 },
