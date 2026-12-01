@@ -62,8 +62,9 @@ export function usePrefValue(key: string, fallback: string) {
 /** Flip a boolean preference. */
 export const togglePref = (key: string, fallback: boolean) => setPref(key, !read(key, fallback));
 
-/** Presenter mode: show the "Design note" lines written for walkthroughs. */
+/** Presenter mode: show the "Design note" lines written for walkthroughs. Off until a presenter turns it on. */
 export const PRESENTER = 'ds-console-presenter';
+export const usePresenter = () => usePref(PRESENTER, false);
 /** The client sidebar collapsed to an icon rail. */
 export const SIDEBAR_COLLAPSED = 'ds-console-sidebar-collapsed';
 /** The last client opened — whose modules the sidebar shows on pages outside a client. */

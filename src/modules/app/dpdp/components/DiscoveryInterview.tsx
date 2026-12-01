@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Org } from '@/modules/app/dpdp/types';
 import {
-  CALL_META, SAMPLE_ANSWERS, SAMPLE_SECTION2, SAMPLE_SECTION3, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
+  CALL_META, DONT_KNOW, SAMPLE_ANSWERS, SAMPLE_SECTION2, SAMPLE_SECTION3, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
 import { addActivities } from '@/modules/app/dpdp/registerEdits';
 import { useDemoAction } from '@/modules/app/ui/demoActions';
 import { useToast } from '@/modules/app/ui/Toast';
+import { usePresenter } from '@/modules/app/ui/prefs';
 import type { Answers, Question, Section } from '@/modules/app/dpdp/mock/interview';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { ProvenanceTag } from '@/modules/app/dpdp/components/Tags';
@@ -68,69 +69,103 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
     });
   };
 
+  // "Don't know" is set apart (a dashed edge: it's not one of the answers), and says what it does once picked.
+  const unsure = selected.includes(DONT_KNOW.value);
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {q.options?.map((o) => {
-        const on = selected.includes(o.value);
-        return (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => toggle(o.value)}
-            aria-pressed={on}
-            title={o.hint}
-            className={`rounded-md border px-2.5 py-1.5 text-left text-[13px] transition-colors ${
-              on
-                ? 'border-[var(--ds-accent)] bg-[var(--ds-accent-weak)] font-medium text-[var(--ds-accent-hover)]'
-                : 'border-[var(--ds-border-strong)] bg-[var(--ds-panel)] text-[var(--ds-text-2)] hover:bg-[var(--ds-subtle)]'
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <span
-                className={`inline-block h-2 w-2 shrink-0 ${q.kind === 'single' ? 'rounded-full' : 'rounded-sm'} border ${
-                  on ? 'border-[var(--ds-accent)] bg-[var(--ds-accent)]' : 'border-[var(--ds-border-strong)]'
-                }`}
-                aria-hidden
-              />
-              {o.label}
-            </span>
-            {o.hint && <span className="mt-0.5 block text-[11px] text-[var(--ds-text-3)]">{o.hint}</span>}
-          </button>
-        );
-      })}
+    <div>
+      <div className="flex flex-wrap gap-1.5">
+        {q.options?.map((o) => {
+          const on = selected.includes(o.value);
+          const dk = o.value === DONT_KNOW.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => toggle(o.value)}
+              aria-pressed={on}
+              title={o.hint}
+              className={`rounded-md border px-2.5 py-1.5 text-left text-[13px] transition-colors ${dk && !on ? 'border-dashed' : ''} ${
+                on
+                  ? 'border-[var(--ds-accent)] bg-[var(--ds-accent-weak)] font-medium text-[var(--ds-accent-hover)]'
+                  : 'border-[var(--ds-border-strong)] bg-[var(--ds-panel)] text-[var(--ds-text-2)] hover:bg-[var(--ds-subtle)]'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <span
+                  className={`inline-block h-2 w-2 shrink-0 ${q.kind === 'single' ? 'rounded-full' : 'rounded-sm'} border ${
+                    on ? 'border-[var(--ds-accent)] bg-[var(--ds-accent)]' : 'border-[var(--ds-border-strong)]'
+                  }`}
+                  aria-hidden
+                />
+                {o.label}
+              </span>
+              {o.hint && !dk && <span className="mt-0.5 block text-[11px] text-[var(--ds-text-3)]">{o.hint}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {unsure && <p className="mt-1.5 text-[12px] text-[var(--ds-text-3)]">{DONT_KNOW.hint}.</p>}
     </div>
   );
 }
 
+/**
+ * One question, read like a form: the question, the answer, and nothing else in the way. Why it is asked,
+ * the register field it fills, its provision and where it came from sit behind "Why?" — there for the
+ * consultant who wants them. What changes the answer's meaning stays in view: the answer that raised the
+ * question, and what still applies whatever the answer (an exemption's limits).
+ */
 function QuestionBlock({
   q, n, value, onChange,
 }: { q: Question; n: number; value: Answers[string] | undefined; onChange: (v: Update) => void }) {
-  const answered =
-    (typeof value === 'string' && value.trim() !== '') || (Array.isArray(value) && value.length > 0);
+  const [why, setWhy] = useState(false);
+  const answered = filled(value);
+  const source = q.source === 'pack' ? 'ITES domain pack' : q.source === 'proposed' ? 'Proposed from your answer' : 'Generated follow-up';
   return (
-    <li className="border-b border-[var(--ds-border)] p-4 last:border-b-0 sm:p-5" data-tour={`q-${q.id}`}>
+    <li className="border-b border-[var(--ds-border)] px-4 py-4 last:border-b-0 sm:px-5" data-tour={`q-${q.id}`}>
       <div className="flex gap-3">
         <span
-          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium ${
+          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium transition-colors ${
             answered ? 'bg-[var(--ds-ok-weak)] text-[var(--ds-ok)]' : 'bg-[var(--ds-subtle-2)] text-[var(--ds-text-3)]'
           }`}
         >
           {answered ? '✓' : n}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-medium leading-snug tracking-[-0.01em]">{q.text}</p>
-
           {q.because && (
-            <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded border border-[var(--ds-accent-border)] bg-[var(--ds-accent-weak)] px-1.5 py-px text-[11px] text-[var(--ds-accent-hover)]">
+            <p className="mb-1 flex items-center gap-1 text-[12px] text-[var(--ds-accent-hover)]">
               <Sparkle />
-              Asked because {q.because}
+              <span className="min-w-0">Asked because {q.because}</span>
             </p>
           )}
+          <div className="flex items-start gap-3">
+            <p className="min-w-0 flex-1 text-[14px] font-medium leading-snug tracking-[-0.01em]">{q.text}</p>
+            <button
+              type="button"
+              onClick={() => setWhy(!why)}
+              aria-expanded={why}
+              className={`-mt-0.5 inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)] ${why ? 'text-[var(--ds-text)]' : 'text-[var(--ds-text-3)]'}`}
+            >
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden>
+                <circle cx="8" cy="8" r="6.25" />
+                <path d="M8 7.25v3.5M8 5.1v.01" />
+              </svg>
+              Why?
+            </button>
+          </div>
 
-          <p className="mt-1.5 border-l-2 border-[var(--ds-border-strong)] pl-2.5 text-[12px] leading-relaxed text-[var(--ds-text-2)]">
-            <span className="font-medium text-[var(--ds-text)]">Why this is asked — </span>
-            {q.why}
-          </p>
+          <div className="ds-collapse" data-open={why}>
+            <div inert={!why}>
+              <div className="mt-1.5 border-l-2 border-[var(--ds-border-strong)] pl-2.5">
+                <p className="max-w-[46rem] text-[12px] leading-relaxed text-[var(--ds-text-2)]">{q.why}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--ds-text-3)]">
+                  {q.populates && <span>Fills {q.populates}</span>}
+                  {q.provision && <CiteLink provision={q.provision} />}
+                  <span>{source}</span>
+                </p>
+              </div>
+            </div>
+          </div>
 
           {q.note && (
             <div className="ds-bar ds-bar-warn mt-2 text-[12px] leading-relaxed text-[var(--ds-text-2)]">
@@ -139,16 +174,8 @@ function QuestionBlock({
             </div>
           )}
 
-          <div className="mt-3">
+          <div className="mt-2.5">
             <Field q={q} value={value} onChange={onChange} />
-          </div>
-
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {q.populates && <Tag tone="info">Fills: {q.populates}</Tag>}
-            {q.provision && <CiteLink provision={q.provision} />}
-            <Tag>
-              {q.source === 'pack' ? 'ITES domain pack' : q.source === 'proposed' ? 'Proposed from your answer' : 'Generated follow-up'}
-            </Tag>
           </div>
         </div>
       </div>
@@ -171,6 +198,8 @@ function Sparkle() {
 function Trace({ lines, done, onDone }: { lines: string[]; done: boolean; onDone: () => void }) {
   const [shown, setShown] = useState(0);
   const finished = useRef(false);
+  // Which model ran the call is for whoever presents the mock, not the client.
+  const presenter = usePresenter();
 
   useEffect(() => {
     if (done) return;
@@ -197,9 +226,11 @@ function Trace({ lines, done, onDone }: { lines: string[]; done: boolean; onDone
           </span>
           {done ? 'Question engine — how this section was chosen' : 'Question engine is reading your answers…'}
         </p>
-        <p className="ds-figure text-[11px] text-[var(--ds-text-2)]">
-          {CALL_META.model} · effort {CALL_META.effort} · cached prefix {CALL_META.cachedPrefix}
-        </p>
+        {presenter && (
+          <p className="ds-figure text-[11px] text-[var(--ds-text-2)]">
+            {CALL_META.model} · effort {CALL_META.effort} · cached prefix {CALL_META.cachedPrefix}
+          </p>
+        )}
       </div>
 
       <ul className="mt-2.5 space-y-1.5">
@@ -491,8 +522,8 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       <Panel
         tour="interview-s1"
         title="Section 1 — Company & scope"
-        sub={`${SECTION_1.length} seed questions — role, scope, exemption, children, transfers, vendors, breach readiness. Everything after this section is chosen from what you answer here.`}
-        right={<Tag tone="info">{answeredCount(SECTION_1)}/{SECTION_1.length} answered{unknowns(answers, SECTION_1).length ? ` · ${unknowns(answers, SECTION_1).length} don’t know` : ''}</Tag>}
+        sub="Every later question is chosen from these answers."
+        right={unknowns(answers, SECTION_1).length > 0 && <Tag tone="watch">{unknowns(answers, SECTION_1).length} don’t know</Tag>}
         flush
       >
         <ul>
@@ -504,8 +535,8 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border)] p-4 sm:p-5">
             <p className="text-[12px] text-[var(--ds-text-2)]">
               {s1Done
-                ? 'Enough to work with. The engine will pick the next section from these answers.'
-                : 'Answer the systems, role and client-contract questions at least — they drive most of the branching. “Don’t know” is an answer.'}
+                ? 'Enough to go on — the engine picks section 2 from these answers.'
+                : 'Answer at least the systems, role and client-contract questions — they drive the branching.'}
             </p>
             <button
               type="button"
@@ -569,8 +600,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
         <Panel
           tour="interview-s2"
           title={`Section 2 — ${section2.name}`}
-          sub="Generated from your section 1 answers. A different answer there produces a different section here."
-          right={<Tag tone="info">{answeredCount(section2.questions)}/{section2.questions.length} answered</Tag>}
+          sub="Chosen from your section 1 answers — answer differently there and these change."
           flush
         >
           <ul>
@@ -670,8 +700,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
         <Panel
           tour="interview-s3"
           title={`Section 3 — ${section3.name}`}
-          sub="Each of these exists because of a specific answer you gave in section 2"
-          right={<Tag tone="info">{answeredCount(section3.questions)}/{section3.questions.length} answered</Tag>}
+          sub="Each follows from one of your section 2 answers."
           flush
         >
           <ul>

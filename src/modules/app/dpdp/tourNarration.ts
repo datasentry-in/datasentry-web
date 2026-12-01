@@ -31,8 +31,12 @@ export const NARRATION_PAUSES = { sentence: 0.25, clause: 0.15, comma: 0.1 };
  *
  * - `live`: as in "live TV", never the verb — Kokoro reads "runs the interview live" as "to live".
  *   (Where a card needs the verb, write "reside" or the like.)
+ * - `lives`: the verb, as in "lives in town" — Kokoro read "where talent-pool data lives" as "save lives".
+ * - `read`: the present tense ("reed") — Kokoro read "all read the same data" as "red".
+ * - `close`: the verb ("cloze") — Kokoro read "as findings close" as "close by". (Write "near" for the other.)
  */
-export const PRONOUNCE: Record<'a' | 'b', Record<string, string>> = { a: { live: 'lˈIv' }, b: { live: 'lˈIv' } };
+const PINS = { live: 'lˈIv', lives: 'lˈɪvz', read: 'ɹˈid', close: 'klˈOz' };
+export const PRONOUNCE: Record<'a' | 'b', Record<string, string>> = { a: PINS, b: PINS };
 
 /** The pins a text uses: only those count towards its clip's fingerprint. */
 const pinsIn = (text: string) =>
@@ -44,6 +48,7 @@ const BASE = '/dpdp-tour/narration';
 /** How the narrator should say what the card writes: citations, IDs and acronyms in words. */
 export function speakable(s: string) {
   return s
+    .replace(/\bs\.(\d+)\((\d+)\)\(([a-z]+)\)/g, 'section $1, sub-section $2, clause $3')
     .replace(/\bs\.(\d+)\((\d+)\)/g, 'section $1, sub-section $2')
     .replace(/\bs\.(\d+)\(([a-z]+)\)/g, 'section $1, clause $2')
     .replace(/\bs\.(\d+)/g, 'section $1')
@@ -87,5 +92,6 @@ export function narrationClip(chapter: string, n: number, step: { title: string;
   const key = narrationKey(chapter, n);
   const clip = (manifest as Manifest).clips[key];
   if (!clip || clip.hash !== hashOf(narrationText(step))) return null;
-  return { src: `${BASE}/${key}.m4a`, timings: `${BASE}/${key}.json`, seconds: clip.seconds };
+  // The hash in the URL: a re-recorded clip is a new address, so browsers may keep each one cached for good.
+  return { src: `${BASE}/${key}.m4a?v=${clip.hash}`, timings: `${BASE}/${key}.json?v=${clip.hash}`, seconds: clip.seconds };
 }
