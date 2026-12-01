@@ -345,7 +345,9 @@ src/modules/app/dpdp/    the DPDP product
   what still applies (s.8(1) accountability, s.8(5) security safeguards); the firm's own employees, candidates and
   vendors are never exempt, so an exemption answer never prunes HR branches; every multi-select has "Don't know",
   which is recorded as a **gap** (its own rule kind), never as a No. Security safeguards are s.8(5), not s.8(4).
-  The register draft builds live as answers come in; "Send the draft to the register" (`draftRegister` → the
+  A sticky, carousel-style section rail tracks the interview (one segment per section, filling as answers come
+  in, the section in view highlighted, click or arrows to move; pages mark such bars `data-tour-sticky` so the tour
+  scrolls clear of them). The register draft builds live as answers come in; "Send the draft to the register" (`draftRegister` → the
   register edits' `added`) puts it in the client's RoPA, every row AI-suggested, bases as the ITES pack suggests,
   retention "Not stated", roles from the rules — so a client in discovery (Meridian) gets a draft register
   (`DraftRegister.tsx`) that the rule engine already reads. Its other modules stay "Starts after discovery".

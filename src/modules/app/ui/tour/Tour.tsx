@@ -52,6 +52,20 @@ const visible = (sel: string) => {
   return el && r && r.width > 0 && r.height > 0 ? el : null;
 };
 const subscribeNothing = () => () => {};
+/** Wait for a smooth scroll to come to rest — the page and any side panel — so the card lands on a still page. */
+async function scrollSettled(el: Element, ms = 1500) {
+  const box = el.closest('aside') ?? null;
+  const at = () => `${window.scrollY}:${box?.scrollTop ?? 0}`;
+  const end = Date.now() + ms;
+  let last = at();
+  let still = 0;
+  while (Date.now() < end && still < 3) {
+    await sleep(60);
+    const now = at();
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+}
 
 export default function Tour({
   chapters, onStart, clipFor, icons,
@@ -143,10 +157,15 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
         // anything inside a side panel scrolls within the panel.
         const r = el.getBoundingClientRect();
         const behavior = reduced() ? 'auto' : 'smooth';
-        if (r.height > window.innerHeight * 0.55 && !el.closest('aside')) window.scrollTo({ top: window.scrollY + r.top - 72, behavior });
+        // Clear of the header and any bar a page keeps stuck under it (`data-tour-sticky`).
+        const clear = Math.max(56, ...[...document.querySelectorAll('[data-tour-sticky]')].map((e) => e.getBoundingClientRect().bottom)) + 16;
+        if (r.height > window.innerHeight * 0.55 && !el.closest('aside')) window.scrollTo({ top: window.scrollY + r.top - clear, behavior });
         else el.scrollIntoView({ block: r.height > window.innerHeight * 0.55 ? 'start' : 'center', behavior });
       }
-      await sleep(el ? 420 : 0);
+      if (el) {
+        await sleep(120);
+        await scrollSettled(el);
+      }
       if (!off) setReady(state.index);
     })();
     return () => {
@@ -300,12 +319,13 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
           </button>
         )}
 
-        <div className="mt-4 flex items-center gap-3">
+        {/* One row; when the step's action is long, its buttons move to a row of their own, right-aligned. */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           {step.of > 1 && <span className="whitespace-nowrap text-[11px] tabular-nums text-[var(--ds-text-3)]">{step.n + 1} of {step.of}</span>}
-          <button type="button" onClick={leaveTour} className="text-[11px] text-[var(--ds-text-3)] underline-offset-2 transition-colors hover:text-[var(--ds-text-2)] hover:underline">
+          <button type="button" onClick={leaveTour} className="whitespace-nowrap text-[11px] text-[var(--ds-text-3)] underline-offset-2 transition-colors hover:text-[var(--ds-text-2)] hover:underline">
             {state.chapters.length > 1 ? 'Skip tour' : 'Skip'}
           </button>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {auto && (
               <button
                 type="button"
@@ -319,13 +339,13 @@ function Runner({ steps, state, clipFor }: { steps: RunStep[]; state: TourState;
               </button>
             )}
             {state.index > 0 && (
-              <button type="button" onClick={back} className="h-7 rounded-md px-2.5 text-[12px] font-medium text-[var(--ds-text-2)] transition-colors hover:bg-black/5 hover:text-[var(--ds-text)]">Back</button>
+              <button type="button" onClick={back} className="h-7 whitespace-nowrap rounded-md px-2.5 text-[12px] font-medium text-[var(--ds-text-2)] transition-colors hover:bg-black/5 hover:text-[var(--ds-text)]">Back</button>
             )}
             <button
               type="button"
               onClick={() => void next()}
               disabled={busy}
-              className="h-7 rounded-md bg-[var(--ds-accent)] px-3 text-[12px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-60"
+              className="h-7 whitespace-nowrap rounded-md bg-[var(--ds-accent)] px-3 text-[12px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-60"
             >
               {primary}
             </button>

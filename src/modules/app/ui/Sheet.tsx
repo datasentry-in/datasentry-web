@@ -87,7 +87,7 @@ export function StatusButton({ icon, label, onClick }: { icon: ReactNode; label:
       )}
     </>
   );
-  const cls = 'inline-flex h-8 items-center gap-2 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-panel)] px-3 text-[13px] font-medium text-[var(--ds-text)]';
+  const cls = 'inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-panel)] px-3 text-[13px] font-medium text-[var(--ds-text)]';
   return onClick ? (
     <button type="button" onClick={onClick} aria-haspopup="menu" className={`${cls} transition-colors hover:bg-[var(--ds-subtle)]`}>
       {body}

@@ -161,7 +161,7 @@ export default function CandidateConsent({ org }: { org: string }) {
             disabled={!ready}
             onClick={submit}
             data-tour="apply-submit"
-            className="h-10 rounded-md bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
+            className="min-h-10 rounded-md py-2 bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
           >
             {t('Give consent and continue')}
           </button>

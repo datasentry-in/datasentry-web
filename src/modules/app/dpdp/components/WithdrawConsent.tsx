@@ -141,7 +141,7 @@ export default function WithdrawConsent({ org }: { org: string }) {
               <span className="sr-only">{t('Email, employee ID or reference')}</span>
               <input value={who} onChange={(e) => setWho(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && find()} placeholder={t('Email, employee ID or reference')} className={input} />
             </label>
-            <button type="button" onClick={find} data-tour="withdraw-find" className="h-10 rounded-md border border-[var(--ds-border-strong)] bg-white px-4 text-[14px] font-medium hover:bg-[var(--ds-subtle)]">
+            <button type="button" onClick={find} data-tour="withdraw-find" className="min-h-10 rounded-md py-2 border border-[var(--ds-border-strong)] bg-white px-4 text-[14px] font-medium hover:bg-[var(--ds-subtle)]">
               {t('Find my consents')}
             </button>
           </div>
@@ -175,7 +175,7 @@ export default function WithdrawConsent({ org }: { org: string }) {
                   disabled={!any}
                   onClick={withdraw}
                   data-tour="withdraw-submit"
-                  className="h-10 rounded-md bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
+                  className="min-h-10 rounded-md py-2 bg-[var(--ds-accent)] px-5 text-[14px] font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--ds-subtle-2)] disabled:text-[var(--ds-text-3)]"
                 >
                   {t('Withdraw selected')}
                 </button>

@@ -213,6 +213,126 @@ function Trace({ lines, done, onDone }: { lines: string[]; done: boolean; onDone
   );
 }
 
+/* --------------------------------------------------------- section rail */
+
+type RailSection = {
+  /** The section's `data-tour` anchor — where a click on its segment scrolls to. */
+  tour: string;
+  label: string;
+  done: number;
+  total: number;
+  /** On screen yet. */
+  open: boolean;
+  finished: boolean;
+  /** Instead of "done/total" (the register draft counts rows). */
+  count?: string;
+  /** What a section not yet open is waiting for. */
+  locked?: string;
+};
+
+/**
+ * Where the interview is, the way a carousel shows its slides: one segment per
+ * section, filling as its questions are answered, the section in view
+ * highlighted as you scroll, a click to jump to any section that is open, and
+ * arrows to step back and forth. Sticky under the header, so it stays in sight
+ * however long a section runs.
+ */
+function SectionRail({ sections, current, caption }: { sections: RailSection[]; current: number; caption: string }) {
+  const [inView, setInView] = useState(current);
+  // The section in view: of the open ones whose top has passed under the rail, the one nearest it
+  // (the page order differs from the rail's: the register draft builds just under section 1).
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        let at = 0;
+        let best = -Infinity;
+        sections.forEach((s, i) => {
+          const top = s.open ? document.querySelector(`[data-tour="${s.tour}"]`)?.getBoundingClientRect().top : undefined;
+          if (top !== undefined && top < 56 + 96 && top > best) {
+            best = top;
+            at = i;
+          }
+        });
+        setInView(at);
+      });
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', on);
+      cancelAnimationFrame(raf);
+    };
+  }, [sections]);
+
+  const go = (i: number) => {
+    const el = sections[i]?.open ? document.querySelector(`[data-tour="${sections[i].tour}"]`) : null;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 56 - 84, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  const prev = [...sections.keys()].reverse().find((i) => i < inView && sections[i].open);
+  const next = [...sections.keys()].find((i) => i > inView && sections[i].open);
+  const arrow = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)] disabled:opacity-35 disabled:hover:bg-[var(--ds-panel)]';
+
+  return (
+    <nav
+      aria-label="Interview sections"
+      data-tour-sticky=""
+      className="sticky top-14 z-30 -mx-1 rounded-lg border border-[var(--ds-border)] bg-[rgba(255,255,255,0.92)] px-3 py-2.5 backdrop-blur-md"
+    >
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => prev !== undefined && go(prev)} disabled={prev === undefined} aria-label="Previous section" className={arrow}>
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+        </button>
+        <ol className="grid min-w-0 flex-1 grid-cols-4 gap-2">
+          {sections.map((s, i) => {
+            const here = i === inView;
+            const fill = s.finished ? 1 : s.total ? s.done / s.total : 0;
+            return (
+              <li key={s.label} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  disabled={!s.open}
+                  aria-current={here ? 'step' : undefined}
+                  title={s.open ? s.label : `${s.label} — ${s.locked}`}
+                  className="group block w-full min-w-0 text-left disabled:cursor-default"
+                >
+                  <span className={`block h-1.5 overflow-hidden rounded-full ${here ? 'bg-[var(--ds-accent-weak)]' : 'bg-[var(--ds-subtle-2)]'}`}>
+                    <span
+                      className={`block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${s.finished ? 'bg-[var(--ds-ok)]' : 'bg-[var(--ds-accent)]'}`}
+                      style={{ width: `${fill * 100}%` }}
+                    />
+                  </span>
+                  <span className="mt-1.5 flex min-w-0 items-baseline gap-1.5">
+                    <span className={`ds-figure flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium ${
+                      s.finished ? 'bg-[var(--ds-ok-weak)] text-[var(--ds-ok)]' : here ? 'bg-[var(--ds-accent)] text-white' : 'bg-[var(--ds-subtle-2)] text-[var(--ds-text-3)]'
+                    }`}>
+                      {s.finished ? '✓' : i + 1}
+                    </span>
+                    <span className={`hidden min-w-0 truncate text-[12px] sm:inline ${here ? 'font-medium text-[var(--ds-text)]' : s.open ? 'text-[var(--ds-text-2)] group-hover:text-[var(--ds-text)]' : 'text-[var(--ds-text-3)]'}`}>
+                      {s.label}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[11px] tabular-nums text-[var(--ds-text-3)]">
+                      {s.open ? s.count ?? `${s.done}/${s.total}` : '—'}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button type="button" onClick={() => next !== undefined && go(next)} disabled={next === undefined} aria-label="Next section" className={arrow}>
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        </button>
+      </div>
+      <p className="mt-1.5 hidden text-right text-[11px] text-[var(--ds-text-3)] lg:block">{caption}</p>
+    </nav>
+  );
+}
+
 /* ------------------------------------------------------------- the screen */
 
 type Phase = 's1' | 'gen2' | 's2' | 'gen3' | 's3' | 'done';
@@ -307,35 +427,17 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
 
   return (
     <div className="space-y-5">
-      {/* Progress rail */}
-      <Panel flush>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-5">
-          {[
-            { n: 1, label: 'Company & scope', active: phase === 's1', done: phase !== 's1' },
-            { n: 2, label: 'Generated by the engine', active: phase === 'gen2' || phase === 's2', done: ['gen3', 's3', 'done'].includes(phase) },
-            { n: 3, label: 'Targeted follow-ups', active: phase === 'gen3' || phase === 's3', done: phase === 'done' },
-            { n: 4, label: 'Register draft', active: phase === 'done', done: false },
-          ].map((s) => (
-            <div key={s.n} className="flex items-center gap-2">
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium ${
-                  s.done
-                    ? 'bg-[var(--ds-ok-weak)] text-[var(--ds-ok)]'
-                    : s.active
-                      ? 'bg-[var(--ds-accent)] text-white'
-                      : 'bg-[var(--ds-subtle-2)] text-[var(--ds-text-3)]'
-                }`}
-              >
-                {s.done ? '✓' : s.n}
-              </span>
-              <span className={`text-[13px] ${s.active ? 'font-medium' : 'text-[var(--ds-text-2)]'}`}>{s.label}</span>
-            </div>
-          ))}
-          <span className="ml-auto text-[12px] text-[var(--ds-text-3)]">
-            {totalAsked} questions asked so far · nothing is pre-filled
-          </span>
-        </div>
-      </Panel>
+      {/* Where the interview is, as a carousel shows it: sticky, one segment per section */}
+      <SectionRail
+        sections={[
+          { tour: 'interview-s1', label: 'Company & scope', done: answeredCount(SECTION_1), total: SECTION_1.length, open: true, finished: phase !== 's1' },
+          { tour: 'interview-s2', label: section2?.name ?? 'Generated by the engine', done: section2 ? answeredCount(section2.questions) : 0, total: section2?.questions.length ?? 0, open: !!section2 && phase !== 'gen2', finished: ['gen3', 's3', 'done'].includes(phase), locked: 'chosen from section 1' },
+          { tour: 'interview-s3', label: section3?.name ?? 'Targeted follow-ups', done: section3 ? answeredCount(section3.questions) : 0, total: section3?.questions.length ?? 0, open: !!section3 && (phase === 's3' || phase === 'done'), finished: phase === 'done', locked: 'chosen from section 2' },
+          { tour: phase === 'done' ? 'interview-done' : 'interview-draft', label: 'Register draft', done: proposed.length, total: proposed.length, open: proposed.length > 0, finished: sent !== null, count: `${proposed.length} row${proposed.length === 1 ? '' : 's'}`, locked: 'builds as you answer' },
+        ]}
+        current={phase === 's1' ? 0 : phase === 'gen2' || phase === 's2' ? 1 : phase === 'gen3' || phase === 's3' ? 2 : 3}
+        caption={`${totalAsked} questions asked · nothing is pre-filled`}
+      />
 
       {/* Section 1 */}
       <Panel
@@ -417,6 +519,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
       {/* Section 2 */}
       {section2 && phase !== 'gen2' && (
         <Panel
+          tour="interview-s2"
           title={`Section 2 — ${section2.name}`}
           sub="Generated from your section 1 answers. A different answer there produces a different section here."
           right={<Tag tone="info">{answeredCount(section2.questions)}/{section2.questions.length} answered</Tag>}

@@ -22,7 +22,7 @@ export const GLASS = 'border border-white/70 bg-white/90 ring-1 ring-black/[0.06
 export const CARD_GLASS = 'border border-white/70 bg-white/[0.97] ring-1 ring-black/[0.06] backdrop-blur-xl shadow-[0_12px_36px_rgba(14,15,17,0.16)]';
 const ICON_BUTTON =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ds-text-3)] transition-colors hover:bg-black/5 hover:text-[var(--ds-text)]';
-const BUTTON = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors';
+const BUTTON = 'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12px] font-medium transition-colors';
 const PRIMARY = `${BUTTON} bg-[var(--ds-accent)] text-white hover:bg-[var(--ds-accent-hover)]`;
 const OUTLINE = `${BUTTON} border border-[var(--ds-border-strong)] bg-white text-[var(--ds-text)] hover:bg-[var(--ds-subtle)]`;
 const GHOST = `${BUTTON} text-[var(--ds-text-2)] hover:bg-black/5 hover:text-[var(--ds-text)]`;
@@ -257,9 +257,9 @@ export function TourStart({
           </ul>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
           <button type="button" onClick={close} className={GHOST}>Skip</button>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             {resume ? (
               <>
                 <button type="button" onClick={() => start(chapters.map((c) => c.id), 0, true)} className={OUTLINE}>Start over</button>
@@ -271,7 +271,7 @@ export function TourStart({
               <>
                 <button type="button" onClick={() => start(chapters.map((c) => c.id))} className={OUTLINE}>Whole tour</button>
                 <button type="button" onClick={() => start([focus.id])} className={PRIMARY}>
-                  {state.mode === 'auto' && <Glyph d={PLAY} className="h-3 w-3" fill />}{playWord} {inSentence(focus.title)}
+                  {state.mode === 'auto' && <Glyph d={PLAY} className="h-3 w-3" fill />}{playWord} this chapter
                 </button>
               </>
             ) : (
@@ -373,7 +373,7 @@ export function TourCorner({
     <aside
       ref={pane}
       aria-label={ending ? 'Product tour' : 'Product tour outline'}
-      className={`${GLASS} ds-pop fixed bottom-4 right-4 z-[91] flex-col overflow-hidden rounded-xl text-[var(--ds-text)] ${ending ? 'flex w-72 max-w-[calc(100vw-2rem)]' : 'hidden w-64 lg:flex'}`}
+      className={`${GLASS} ds-pop fixed bottom-4 right-4 z-[91] flex-col overflow-hidden rounded-xl text-[var(--ds-text)] ${ending ? 'flex w-80 max-w-[calc(100vw-2rem)]' : 'hidden w-64 lg:flex'}`}
     >
       <PanelHead
         title={
@@ -404,7 +404,7 @@ export function TourCorner({
               onClick={() => setModes(!modes)}
               aria-expanded={modes}
               aria-label={`Mode: ${MODES.find((m) => m.id === state.mode)?.label}. Change`}
-              className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--ds-accent-weak)] pl-2 pr-1.5 text-[11px] font-medium text-[var(--ds-accent-hover)] transition-colors hover:bg-[color-mix(in_srgb,var(--ds-accent)_18%,white)]"
+              className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--ds-accent-weak)] pl-2 pr-1.5 text-[11px] font-medium text-[var(--ds-accent-hover)] transition-colors hover:bg-[color-mix(in_srgb,var(--ds-accent)_18%,white)]"
             >
               <Glyph d={state.mode === 'auto' ? PLAY : STEP} className="h-3 w-3" fill={state.mode === 'auto'} />
               {MODES.find((m) => m.id === state.mode)?.label}
@@ -513,7 +513,7 @@ export function TourCorner({
               ? <>Up next: <span className="text-[var(--ds-text)]">{nextChapter.title}</span>.</>
               : 'That was the last chapter. The sample data is yours to explore.'}
         </p>
-        <div className="mt-3 flex items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-black/[0.06] px-3.5 py-2.5">
           {whole ? (
             <button type="button" onClick={() => start(chapters.map((c) => c.id), 0, true)} className={GHOST}>
               <Glyph d={PLAY} className="h-3 w-3" fill />Replay
@@ -521,7 +521,7 @@ export function TourCorner({
           ) : (
             <button type="button" onClick={() => setTour({ open: 'panel', focus: null })} className={GHOST}>All chapters</button>
           )}
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             <button type="button" onClick={() => setTour({ open: null })} className={OUTLINE}>Done</button>
             {whole ? (
               <a href="/contact" target="_blank" rel="noopener noreferrer" className={PRIMARY}>Talk to DataSentry</a>
