@@ -1,6 +1,18 @@
 {
   "voice": "af_heart (a)",
   "clips": {
+    "audit-1": {
+      "hash": "024e9549",
+      "seconds": 18.18
+    },
+    "audit-2": {
+      "hash": "a5b4f190",
+      "seconds": 16.7
+    },
+    "audit-3": {
+      "hash": "60b5b721",
+      "seconds": 12.8
+    },
     "breach-1": {
       "hash": "0e408757",
       "seconds": 11.6
@@ -12,6 +24,30 @@
     "breach-3": {
       "hash": "188bae65",
       "seconds": 13.93
+    },
+    "briefing-1": {
+      "hash": "88f8db8c",
+      "seconds": 18.73
+    },
+    "briefing-2": {
+      "hash": "586dd841",
+      "seconds": 19.77
+    },
+    "briefing-3": {
+      "hash": "2777294d",
+      "seconds": 13.45
+    },
+    "briefing-4": {
+      "hash": "db80d15c",
+      "seconds": 15.62
+    },
+    "briefing-5": {
+      "hash": "3bb51af1",
+      "seconds": 17.27
+    },
+    "briefing-6": {
+      "hash": "4323d783",
+      "seconds": 15.03
     },
     "consent-1": {
       "hash": "ba395f37",
@@ -94,8 +130,8 @@
       "seconds": 17.82
     },
     "discovery-6": {
-      "hash": "befb0753",
-      "seconds": 11.43
+      "hash": "4cc4d6a1",
+      "seconds": 14.97
     },
     "discovery-7": {
       "hash": "f49e753e",
@@ -122,8 +158,8 @@
       "seconds": 11.95
     },
     "firm-4": {
-      "hash": "acf139e9",
-      "seconds": 22.6
+      "hash": "a37296ce",
+      "seconds": 24.57
     },
     "flows-1": {
       "hash": "eaf51934",
@@ -170,42 +206,42 @@
       "seconds": 15.2
     },
     "overview-1": {
-      "hash": "8a44a140",
-      "seconds": 20.35
+      "hash": "77f45dae",
+      "seconds": 16.8
     },
     "overview-2": {
       "hash": "843bccf8",
       "seconds": 14.53
     },
     "overview-3": {
-      "hash": "523d0f79",
-      "seconds": 11.5
+      "hash": "af1d23c7",
+      "seconds": 15.0
     },
     "overview-4": {
-      "hash": "3e63a2bc",
-      "seconds": 13.15
-    },
-    "overview-5": {
-      "hash": "9af364c1",
-      "seconds": 19.4
+      "hash": "0401efed",
+      "seconds": 20.43
     },
     "proof-1": {
       "hash": "6ae814c5",
       "seconds": 13.88
     },
     "proof-2": {
-      "hash": "dfd8faa9",
-      "seconds": 12.25
+      "hash": "cc93361b",
+      "seconds": 18.27
     },
     "proof-3": {
+      "hash": "e9fa66d0",
+      "seconds": 7.92
+    },
+    "proof-4": {
       "hash": "255bb268",
       "seconds": 11.45
     },
-    "proof-4": {
+    "proof-5": {
       "hash": "f7dce34c",
       "seconds": 14.03
     },
-    "proof-5": {
+    "proof-6": {
       "hash": "f4523015",
       "seconds": 12.57
     },

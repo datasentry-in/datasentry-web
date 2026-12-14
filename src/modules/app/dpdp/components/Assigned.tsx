@@ -16,7 +16,7 @@ import { EmptyState, Panel } from '@/modules/app/ui/ui';
 import ClientMark from './ClientMark';
 import When from './When';
 
-const KINDS: WorkKind[] = ['Board intimation', 'Request', 'Check-in', 'Discovery', 'Evidence', 'Walkthrough'];
+const KINDS: WorkKind[] = ['Board intimation', 'Request', 'Internal audit', 'Check-in', 'Discovery', 'Walkthrough', 'Evidence'];
 const due = (i: AssignedItem) => (i.due ? parseDisplayDate(i.due)?.getTime() ?? Infinity : Infinity);
 const SORTS: Sort<AssignedItem>[] = [
   { id: 'due', label: 'Due date', compare: (a, b) => due(a) - due(b) },

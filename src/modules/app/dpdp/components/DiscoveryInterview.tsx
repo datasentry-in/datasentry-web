@@ -6,6 +6,9 @@ import {
   CALL_META, DONT_KNOW, SAMPLE_ANSWERS, SAMPLE_SECTION2, SAMPLE_SECTION3, SECTION_1, buildSection2, buildSection3, draftRegister, fireRules, proposeActivities, unknowns,
 } from '@/modules/app/dpdp/mock/interview';
 import { addActivities } from '@/modules/app/dpdp/registerEdits';
+import { clientData, personFor } from '@/modules/app/dpdp/mock/clients';
+import { routeOpen, syncOpen, useOpenQuestions, type OpenQuestion } from '@/modules/app/dpdp/discoveryOpen';
+import type { PlannedWalkthrough } from '@/modules/app/dpdp/types';
 import { useDemoAction } from '@/modules/app/ui/demoActions';
 import { useToast } from '@/modules/app/ui/Toast';
 import { usePresenter } from '@/modules/app/ui/prefs';
@@ -69,8 +72,7 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
     });
   };
 
-  // "Don't know" is set apart (a dashed edge: it's not one of the answers), and says what it does once picked.
-  const unsure = selected.includes(DONT_KNOW.value);
+  // "Don't know" is set apart (a dashed edge: it's not one of the answers); once picked, the question routes it.
   return (
     <div>
       <div className="flex flex-wrap gap-1.5">
@@ -104,7 +106,40 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
           );
         })}
       </div>
-      {unsure && <p className="mt-1.5 text-[12px] text-[var(--ds-text-3)]">{DONT_KNOW.hint}.</p>}
+    </div>
+  );
+}
+
+/**
+ * A "Don't know" is recorded as a gap and sent on: to the person who would
+ * know, or to the walkthrough that settles it — knowledge is often split across
+ * several executives, and some answers can only be seen, not told.
+ */
+function Routing({ org, q, open, onRoute }: { org: string; q: Question; open: OpenQuestion | undefined; onRoute: (to: string | null) => void }) {
+  const d = clientData(org);
+  const plan: PlannedWalkthrough | undefined = d.walkthroughPlan.find((w) => w.settles.includes(q.id)) ?? d.walkthroughPlan[0];
+  const expertRole = plan?.experts[0] ?? Object.keys(d.owners)[0];
+  const expert = expertRole ? personFor(d.owners, expertRole) : null;
+  const to = open?.to ?? null;
+  const chip = 'rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-panel)] px-2.5 py-1 text-[12px] text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-subtle)] hover:text-[var(--ds-text)]';
+  if (to) {
+    const w = to.startsWith('walkthrough:') ? d.walkthroughPlan.find((x) => `walkthrough:${x.id}` === to) : null;
+    return (
+      <p className="ds-fade-in mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--ds-text-2)]">
+        <span className="font-medium text-[var(--ds-accent-hover)]">→</span>
+        {w ? <span>On the agenda for the <span className="font-medium text-[var(--ds-text)]">{w.process}</span> walkthrough{w.date ? `, ${w.date}` : ''}</span>
+          : <span>Sent to <span className="font-medium text-[var(--ds-text)]">{to}</span> — their answer comes back here</span>}
+        <button type="button" onClick={() => onRoute(null)} className="text-[var(--ds-text-3)] underline decoration-[var(--ds-border-strong)] underline-offset-2 hover:text-[var(--ds-text)]">Change</button>
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2" data-tour={`route-${q.id}`}>
+      <p className="text-[12px] text-[var(--ds-text-3)]">{DONT_KNOW.hint}. Who would know?</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {expert && <button type="button" className={chip} onClick={() => onRoute(expert.name)}>Ask {expert.name}{expert.role ? `, ${expert.role}` : ''}</button>}
+        {plan && <button type="button" className={chip} onClick={() => onRoute(`walkthrough:${plan.id}`)}>Settle it on a walkthrough — {plan.process}</button>}
+      </div>
     </div>
   );
 }
@@ -116,8 +151,11 @@ function Field({ q, value, onChange }: { q: Question; value: Answers[string] | u
  * question, and what still applies whatever the answer (an exemption's limits).
  */
 function QuestionBlock({
-  q, n, value, onChange,
-}: { q: Question; n: number; value: Answers[string] | undefined; onChange: (v: Update) => void }) {
+  q, n, value, onChange, org, open, onRoute,
+}: {
+  q: Question; n: number; value: Answers[string] | undefined; onChange: (v: Update) => void;
+  org: string; open?: OpenQuestion; onRoute: (to: string | null) => void;
+}) {
   const [why, setWhy] = useState(false);
   const answered = filled(value);
   const source = q.source === 'pack' ? 'ITES domain pack' : q.source === 'proposed' ? 'Proposed from your answer' : 'Generated follow-up';
@@ -176,6 +214,7 @@ function QuestionBlock({
 
           <div className="mt-2.5">
             <Field q={q} value={value} onChange={onChange} />
+            {Array.isArray(value) && value.includes(DONT_KNOW.value) && <Routing org={org} q={q} open={open} onRoute={onRoute} />}
           </div>
         </div>
       </div>
@@ -389,6 +428,23 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     if (typing.current) clearInterval(typing.current);
   }, []);
 
+  // Every "Don't know" asked so far, kept with where it was sent — the walkthroughs page reads it.
+  const openQs = useOpenQuestions(org.slug);
+  const asked = [...SECTION_1, ...(section2?.questions ?? []), ...(section3?.questions ?? [])];
+  const unknownNow = unknowns(answers, asked);
+  const unknownKey = unknownNow.map((q) => q.id).join('|');
+  useEffect(() => {
+    syncOpen(org.slug, unknownNow.map((q) => ({ id: q.id, text: q.text })));
+    // The ids are the dependency: the questions behind them don't change while they stay unknown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org.slug, unknownKey]);
+  const block = (q: Question, i: number) => (
+    <QuestionBlock
+      key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={set(q.id)}
+      org={org.slug} open={openQs.find((o) => o.id === q.id)} onRoute={(to) => routeOpen(org.slug, q.id, to)}
+    />
+  );
+
   const set = (id: string) => (v: Update) =>
     setAnswers((a) => ({ ...a, [id]: typeof v === 'function' ? v(a[id]) : v }));
   const answeredCount = (qs: Question[]) => qs.filter((q) => filled(answers[q.id])).length;
@@ -497,6 +553,15 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
     setPhase('done');
   });
   useDemoAction('interview:send', send);
+  // "location:walkthrough" — send a Don't know to the walkthrough that settles it (or "id:Name" to a person).
+  useDemoAction('interview:route', (arg) => {
+    if (!arg) return;
+    const [id, to] = arg.split(':');
+    const plan = clientData(org.slug).walkthroughPlan.find((w) => w.settles.includes(id));
+    // Its "Don't know" may still be filling in: sync first so the route has a question to land on.
+    syncOpen(org.slug, unknowns(answers, asked).map((q) => ({ id: q.id, text: q.text })));
+    routeOpen(org.slug, id, to === 'walkthrough' ? (plan ? `walkthrough:${plan.id}` : null) : to);
+  });
 
   const totalAsked = SECTION_1.length + (section2?.questions.length ?? 0) + (section3?.questions.length ?? 0);
 
@@ -527,9 +592,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
         flush
       >
         <ul>
-          {SECTION_1.map((q, i) => (
-            <QuestionBlock key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={set(q.id)} />
-          ))}
+          {SECTION_1.map(block)}
         </ul>
         {phase === 's1' && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border)] p-4 sm:p-5">
@@ -604,9 +667,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
           flush
         >
           <ul>
-            {section2.questions.map((q, i) => (
-              <QuestionBlock key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={set(q.id)} />
-            ))}
+            {section2.questions.map(block)}
           </ul>
 
           {section2.skipped.length > 0 && (
@@ -704,9 +765,7 @@ export default function DiscoveryInterview({ org }: { org: Org }) {
           flush
         >
           <ul>
-            {section3.questions.map((q, i) => (
-              <QuestionBlock key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={set(q.id)} />
-            ))}
+            {section3.questions.map(block)}
           </ul>
           {phase === 's3' && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border)] p-4 sm:p-5">

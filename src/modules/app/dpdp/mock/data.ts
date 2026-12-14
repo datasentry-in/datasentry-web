@@ -3,7 +3,7 @@
 // The live app replaces this module with a real data layer; the types live in ../types.ts.
 
 import type {
-  Activity, AgendaItem, AuditEntry, CheckIn, ComplianceDoc, ConsentRecord, ConsentSummary, Dsr, EvidenceItem,
+  Activity, AgendaItem, InternalAudit, AuditEntry, CheckIn, ComplianceDoc, ConsentRecord, ConsentSummary, Dsr, EvidenceItem,
   FulfilmentTask, Gap, Incident, Notice, NoticeItem, NoticePurpose, OrgProfile, Party, PrivacyCentre, Questionnaire,
   RecordComment, Transfer, Walkthrough,
 } from '../types';
@@ -573,6 +573,7 @@ export const EVIDENCE_PACK: EvidenceItem[] = [
   { name: 'Consent ledger extract', status: 'Generated', detail: '1,592 records, append-only, hash-chained', ts: '10 Oct 2026' },
   { name: 'Grievance & DPO designation note', status: 'Not started', detail: 'Blocked on G-09', ts: '—' },
   { name: 's.17(1)(d) applicability memo', status: 'Review pending', detail: 'Blocked on G-11 contract clause mapping', ts: '—' },
+  { name: 'Internal audit report — Q4 2026', status: 'Review pending', detail: '7 findings, each with an accountable head and a close-by date', ts: '—' },
 ];
 
 export const QUESTIONNAIRE: Questionnaire = {
@@ -722,6 +723,142 @@ export const OWNERS: Record<string, string> = {
   'IT Manager': 'Anil Deshmukh',
 };
 
+/** The obligations briefing for Northstar's leadership, before discovery began. */
+export const BRIEFING = { held: '05 Aug 2026', with: ['HR Operations Manager', 'Head of Talent Acquisition', 'Legal & Compliance', 'IT Manager'] };
+
+/**
+ * The recurring internal audit: how departments actually handle personal data.
+ * Each finding names the department, the people involved (internal) and the
+ * head accountable for closing it within the window for its severity.
+ */
+export const INTERNAL_AUDIT: InternalAudit = {
+  every: 3,
+  lead: 'Dharita Gada',
+  escalateTo: 'Legal & Compliance',
+  windows: { High: 15, Medium: 30, Low: 60 },
+  cycles: [
+    { label: 'Q1 2027', fieldwork: '08–19 Mar 2027', scope: 'Every department that holds personal data', found: 0, closed: 0, status: 'Scheduled' },
+    { label: 'Q4 2026', fieldwork: '01–11 Dec 2026', scope: 'HR, Talent Acquisition, IT, Marketing — systems, paper records and phones', found: 7, closed: 1, status: 'Findings issued' },
+    { label: 'Q3 2026', fieldwork: '14–25 Sep 2026', scope: 'HR, Talent Acquisition, IT, Marketing — systems', found: 4, closed: 3, status: 'Closed' },
+  ],
+  findings: [
+    {
+      id: 'IA-05', cycle: 'Q4 2026', department: 'Talent Acquisition', head: 'Head of Talent Acquisition', kind: 'Unsafe sharing', severity: 'High',
+      title: 'Candidate CVs forwarded to a WhatsApp group with an outside agent',
+      detail: 'Two recruiters forwarded 140 candidate CVs, with phone numbers and current salaries, to a WhatsApp group that includes a staffing agent outside Northstar. There is no contract with the agent, and the candidates were never told.',
+      provision: 's.8(5), s.8(2)',
+      found: { basis: 'observed', how: 'Shown on the 05 Dec recruitment walkthrough: the group’s members and the forwarded files, on a recruiter’s phone.' },
+      people: [{ name: 'Pooja Nair', role: 'Recruiter' }, { name: 'Sameer Khan', role: 'Recruiter' }],
+      raised: '11 Dec 2026', due: '26 Dec 2026', status: 'Open', repeat: true,
+      fix: ['The CVs deleted from the group and from both phones, confirmed by the head', 'A contract signed with the agent, or no more sharing with them', 'CVs shared only from Zoho Recruit, by a link that expires', 'Both recruiters take the data-handling refresher'],
+    },
+    {
+      id: 'IA-06', cycle: 'Q4 2026', department: 'HR Operations', head: 'HR Operations Manager', kind: 'Misuse', severity: 'High',
+      title: 'Payroll sheet with bank details emailed to a personal Gmail',
+      detail: 'A payroll executive emailed the November salary sheet — 240 names, bank accounts and PAN — to a personal Gmail account to finish it at home. The file is still in that mailbox.',
+      provision: 's.8(5)',
+      found: { basis: 'declared', how: 'Raised by a colleague in the audit’s staff questionnaire, then confirmed by the sender.' },
+      people: [{ name: 'Neha Gupta', role: 'Payroll Executive' }],
+      raised: '11 Dec 2026', due: '26 Dec 2026', status: 'In progress',
+      fix: ['The file deleted from the personal mailbox and its trash, in front of the head', 'Forwarding to personal addresses blocked for the payroll team', 'Payroll worked from home only on the company laptop, over the VPN'],
+    },
+    {
+      id: 'IA-07', cycle: 'Q4 2026', department: 'IT', head: 'IT Manager', kind: 'Excess access', severity: 'Medium',
+      title: 'Eleven people who have left can still open the HR shared drive',
+      detail: 'Eleven people who left between June and November still have access to the HR shared drive. Their exit checklists say access was removed.',
+      provision: 's.8(5)',
+      found: { basis: 'observed', how: 'Seen in the Google Workspace admin console on 08 Dec.' },
+      people: [],
+      raised: '11 Dec 2026', due: '10 Jan 2027', status: 'Open', gap: 'G-07',
+      fix: ['Access removed for all eleven today', 'Access removal on the exit checklist, signed by IT on the last working day', 'Each month, leavers checked against active accounts'],
+    },
+    {
+      id: 'IA-08', cycle: 'Q4 2026', department: 'Talent Acquisition', head: 'Head of Talent Acquisition', kind: 'Kept too long', severity: 'Medium',
+      title: 'Interview recordings kept since March 2024',
+      detail: '312 video interviews recorded since March 2024 sit in recruiters’ Drive folders. The candidate notice promises 180 days.',
+      provision: 's.8(7)',
+      found: { basis: 'observed', how: 'Counted on screen in the recruiters’ shared Drive folder on 05 Dec.' },
+      people: [],
+      raised: '11 Dec 2026', due: '10 Jan 2027', status: 'Open', gap: 'G-01',
+      fix: ['Recordings older than 180 days deleted', 'Recordings saved to one folder that deletes after 180 days', 'The candidate notice says interviews may be recorded, and for how long'],
+    },
+    {
+      id: 'IA-09', cycle: 'Q4 2026', department: 'HR Operations', head: 'HR Operations Manager', kind: 'Differs from the register', severity: 'Medium',
+      title: 'Exit interviews on paper, in an unlocked cabinet',
+      detail: 'Handwritten exit-interview forms since 2021, with reasons for leaving and health notes, sit in an unlocked cabinet in the HR room. The register says exit records are digital.',
+      provision: 's.8(5), s.8(7)',
+      found: { basis: 'observed', how: 'Seen in the HR room on the 05 Dec walkthrough — a paper record the register did not know about.' },
+      people: [],
+      raised: '11 Dec 2026', due: '10 Jan 2027', status: 'Open',
+      fix: ['Forms past their retention shredded, with a log', 'The cabinet locked, the key with the HR Operations Manager', 'Exit interviews recorded in Keka from January'],
+    },
+    {
+      id: 'IA-10', cycle: 'Q4 2026', department: 'Marketing', head: 'Marketing Lead', kind: 'Unsafe sharing', severity: 'Low',
+      title: 'Alumni list copied to a personal laptop for an event',
+      detail: 'The alumni list — 1,340 names, emails and phone numbers — was exported from Mailchimp to a personal laptop to plan the November meet-up.',
+      provision: 's.8(5)',
+      found: { basis: 'declared', how: 'Mentioned by the marketing team in the audit interview.' },
+      people: [{ name: 'Ishaan Mehta', role: 'Marketing Executive' }],
+      raised: '11 Dec 2026', due: '09 Feb 2027', status: 'Open', gap: 'G-06',
+      fix: ['The export deleted from the laptop, confirmed by the head', 'Event lists kept in Mailchimp or the company Drive only'],
+    },
+    {
+      id: 'IA-11', cycle: 'Q4 2026', department: 'IT', head: 'IT Manager', kind: 'Excess access', severity: 'Low',
+      title: 'No screen lock on two shared reception desks',
+      detail: 'The two reception computers, which show the visitor log, never lock.',
+      provision: 's.8(5)',
+      found: { basis: 'observed', how: 'Seen at reception on 02 Dec.' },
+      people: [],
+      raised: '11 Dec 2026', due: '09 Feb 2027', status: 'Closed',
+      fix: ['Screens lock after five minutes on every shared desk'],
+      closure: { by: 'Anil Deshmukh', at: '13 Dec 2026, 10:20', note: 'Group policy applied to both desks; screens lock after five minutes.' },
+    },
+    {
+      id: 'IA-04', cycle: 'Q3 2026', department: 'IT', head: 'IT Manager', kind: 'Excess access', severity: 'Medium',
+      title: 'One shared admin login on the biometric server',
+      detail: 'The Matrix COSEC server, which holds 240 fingerprint templates, is run from one admin account whose password four people know.',
+      provision: 's.8(5)',
+      found: { basis: 'observed', how: 'Seen on the 18 Sep walkthrough of attendance.' },
+      people: [],
+      raised: '25 Sep 2026', due: '25 Oct 2026', status: 'In progress',
+      fix: ['A named admin account for each of the four', 'The shared login disabled', 'Admin actions logged and the logs kept for a year'],
+    },
+    {
+      id: 'IA-01', cycle: 'Q3 2026', department: 'Talent Acquisition', head: 'Head of Talent Acquisition', kind: 'Unsafe sharing', severity: 'High',
+      title: 'CVs downloaded to a recruiter’s personal phone',
+      detail: 'A recruiter downloaded about 60 CVs from Zoho Recruit to a personal phone to screen them while travelling.',
+      provision: 's.8(5)',
+      found: { basis: 'declared', how: 'Said in the audit interview with the recruitment team.' },
+      people: [{ name: 'Arjun Patil', role: 'Recruiter' }],
+      raised: '25 Sep 2026', due: '10 Oct 2026', status: 'Verified',
+      fix: ['The files deleted from the phone', 'Downloads turned off in the recruitment app'],
+      closure: { by: 'Ritu Sharma', at: '08 Oct 2026, 11:30', note: 'Downloads blocked in Zoho Recruit; files deleted with the recruiter. Verified on the Q4 audit.' },
+    },
+    {
+      id: 'IA-02', cycle: 'Q3 2026', department: 'HR Operations', head: 'HR Operations Manager', kind: 'Kept too long', severity: 'Medium',
+      title: 'Bank details of 64 former employees still in the payroll sheet',
+      detail: 'The working payroll sheet still carried the bank accounts of 64 people who had left, some in 2023.',
+      provision: 's.8(7)',
+      found: { basis: 'observed', how: 'Counted on screen in the payroll sheet on 16 Sep.' },
+      people: [],
+      raised: '25 Sep 2026', due: '25 Oct 2026', status: 'Verified',
+      fix: ['Leavers’ rows removed from the working sheet', 'Leavers kept only in the year’s statutory register'],
+      closure: { by: 'Meera Joshi', at: '20 Oct 2026, 15:10', note: 'Rows removed; leavers now move to the FY register at exit. Verified on the Q4 audit.' },
+    },
+    {
+      id: 'IA-03', cycle: 'Q3 2026', department: 'Marketing', head: 'Marketing Lead', kind: 'Differs from the register', severity: 'Low',
+      title: 'Event photos of staff posted without asking',
+      detail: 'Photos of 30 employees from the annual day were posted on the company’s LinkedIn page. The register records no basis for it.',
+      provision: 's.4, s.6',
+      found: { basis: 'observed', how: 'Seen on the company page during fieldwork.' },
+      people: [],
+      raised: '25 Sep 2026', due: '24 Nov 2026', status: 'Verified',
+      fix: ['The photos taken down', 'Consent asked for on the event sign-up form'],
+      closure: { by: 'Farhan Qureshi', at: '05 Oct 2026, 09:45', note: 'Photos removed; the sign-up form now asks for consent. Verified on the Q4 audit.' },
+    },
+  ],
+};
+
 /**
  * The next walkthrough's agenda, generated from the register: for each system,
  * what to look at and what the register currently says. Open findings and
@@ -754,6 +891,9 @@ export const SCORE_HISTORY = [
 
 
 export const AUDIT: AuditEntry[] = [
+  { at: '13 Dec 2026, 10:20', who: 'Anil Deshmukh', ref: 'IA-11', what: 'Closure attested — screen lock on the reception desks', change: { field: 'Status', from: 'Open', to: 'Closed' } },
+  { at: '12 Dec 2026, 09:15', who: 'Meera Joshi', ref: 'IA-06', what: 'Started on the payroll sheet in a personal mailbox', change: { field: 'Status', from: 'Open', to: 'In progress' } },
+  { at: '11 Dec 2026, 18:00', who: 'Dharita Gada', ref: 'IA-05', what: 'Q4 2026 internal audit — 7 findings issued to department heads', change: { field: 'Status', from: '—', to: 'Open' } },
   { at: '10 Oct 2026, 16:05', who: 'Meera Joshi', ref: 'DSR-2026-0041', what: 'Erasure attested — Keka HR personnel file' },
   { at: '10 Oct 2026, 14:22', who: 'CISO', ref: 'INC-2026-003', what: 'Incident opened — 72-hour clock started' },
   { at: '10 Oct 2026, 11:42', who: 'Careers portal', ref: 'PA-01', what: 'Candidate consent recorded — notice v3, English' },

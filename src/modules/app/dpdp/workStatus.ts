@@ -1,5 +1,5 @@
 import type { WorkPriority, WorkStatus } from '@/modules/app/ui/WorkRow';
-import type { Dsr, FulfilmentTask, GapStatus, Severity } from './types';
+import type { AuditFindingStatus, Dsr, FulfilmentTask, GapStatus, Severity } from './types';
 
 /**
  * Each record's own statuses in the console's one work vocabulary (`WorkRow`),
@@ -24,3 +24,12 @@ export const REQUEST_STATUS: Record<Dsr['status'], WorkStatus> = {
 };
 
 export const SEVERITY_PRIORITY: Record<Severity, WorkPriority> = { High: 'high', Medium: 'medium', Low: 'low' };
+
+/** An internal-audit finding: closed means the head attested the fix; the next audit verifies it. */
+export const AUDIT_STATUS: Record<AuditFindingStatus, WorkStatus> = { Open: 'todo', 'In progress': 'progress', Closed: 'done', Verified: 'done' };
+export const AUDIT_LABEL: Record<AuditFindingStatus, string> = {
+  Open: 'Open',
+  'In progress': 'In progress',
+  Closed: 'Closed — attested by the head; the next audit checks it',
+  Verified: 'Verified at the next audit',
+};

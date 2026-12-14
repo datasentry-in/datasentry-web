@@ -6,6 +6,7 @@ import {
   Button, Card, CiteLink, DemoNote, Fact, Facts, PageHeader, Panel, Tag,
 } from '@/modules/app/ui/ui';
 import MockButton from '@/modules/app/ui/MockButton';
+import { About } from '@/modules/app/ui/ListHeader';
 
 
 const SECTIONS = [
@@ -30,8 +31,22 @@ export default async function Discovery({ params }: { params: Promise<{ org: str
     return (
       <div className="space-y-8">
         <PageHeader
-          title="Guided discovery interview"
-          sub={`${org.name} · phase 1 of 3 · the question set adapts to what you tell it`}
+          title="HR discovery questionnaire"
+          sub={
+            <span className="inline-flex flex-wrap items-center gap-x-1.5">
+              {org.name} · HR first, then the other departments · the questions adapt to the answers
+              <About title="How the questions are chosen">
+                <p className="font-medium text-[var(--ds-text)]">How the questions are chosen</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                  <li>A model picks the next questions from the reviewed ITES question pack, by what has been answered. It never invents a question’s provision.</li>
+                  <li>It fills the register draft; it never decides compliance. Findings come only from the rule engine, each citing a provision.</li>
+                  <li>Everything it drafts is marked AI-suggested until the consultant reviews it.</li>
+                  <li>“Don’t know” is recorded as a gap and sent to the person who would know or to a walkthrough — never guessed, never taken as a No.</li>
+                  <li>The firm’s own employees, candidates and vendors stay in scope whatever is answered.</li>
+                </ul>
+              </About>
+            </span>
+          }
         />
         <DiscoveryInterview org={org} />
       </div>

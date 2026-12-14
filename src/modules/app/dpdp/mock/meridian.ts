@@ -11,7 +11,7 @@ const EVIDENCE_NAMES = [
   'Record of Processing Activities', 'Role determination memo', 'Data flow map', 'Gap report with remediation plan',
   'Employee privacy notice', 'Candidate privacy notice', 'Retention & erasure policy', 'Data principal request SOP',
   'Breach response SOP', 'Processor / DPA register', 'Consent ledger extract', 'Grievance & DPO designation note',
-  's.17(1)(d) applicability memo',
+  's.17(1)(d) applicability memo', 'Internal audit report',
 ];
 
 export const MERIDIAN: ClientData = {
@@ -20,11 +20,21 @@ export const MERIDIAN: ClientData = {
     'HR Head': 'Lakshmi Narayanan',
     'IT Manager': 'Senthil Kumar',
     'Legal & Compliance': 'Aarthi Raman',
+    'Talent Acquisition Lead': 'Priya Venkatesh',
+    'HR Operations Executive': 'Revathi Krishnan',
+    'Payroll & Benefits Lead': 'Ganesh Iyer',
+    'Admin Manager': 'Murali Dharan',
+    'Operations Head': 'Vijay Anand',
   },
   people: [
     { name: 'Lakshmi Narayanan', role: 'HR Head' },
     { name: 'Senthil Kumar', role: 'IT Manager' },
     { name: 'Aarthi Raman', role: 'Legal & Compliance' },
+    { name: 'Priya Venkatesh', role: 'Talent Acquisition Lead' },
+    { name: 'Revathi Krishnan', role: 'HR Operations Executive' },
+    { name: 'Ganesh Iyer', role: 'Payroll & Benefits Lead' },
+    { name: 'Murali Dharan', role: 'Admin Manager' },
+    { name: 'Vijay Anand', role: 'Operations Head' },
   ],
 
   activities: [],
@@ -44,8 +54,61 @@ export const MERIDIAN: ClientData = {
   transfers: [],
   // Meridian publishes an email address only — no hosted privacy centre yet.
   privacyCentre: null,
+  briefing: { held: '14 Oct 2026', with: ['HR Head', 'IT Manager', 'Legal & Compliance', 'Operations Head'] },
   walkthrough: null,
   walkthroughAgenda: [],
+  // One joint walkthrough per process, HR first, with the people who run it. Each settles the
+  // questionnaire's "Don't know" answers on its subject.
+  walkthroughPlan: [
+    {
+      id: 'WT-M1', process: 'Recruitment & candidates', department: 'Human Resources', experts: ['Talent Acquisition Lead', 'HR Head'], date: '06 Jan 2027',
+      look: [
+        { what: 'SharePoint “Candidates” site — CVs and interview feedback', medium: 'screen' },
+        { what: 'Naukri RMS — candidate records, and how old they are', medium: 'screen' },
+        { what: 'The careers@ mailbox — CVs that arrive by email', medium: 'screen' },
+        { what: 'Printed interview evaluation forms in the HR cabinet', medium: 'paper' },
+      ],
+      settles: ['systems', 'processors'],
+    },
+    {
+      id: 'WT-M2', process: 'Onboarding & employee records', department: 'Human Resources', experts: ['HR Operations Executive'], date: '07 Jan 2027',
+      look: [
+        { what: 'greytHR employee master', medium: 'screen' },
+        { what: 'Aadhaar and PAN copies on the shared drive — who can open them', medium: 'screen' },
+        { what: 'Group mediclaim enrolment — dependants under 18', medium: 'screen' },
+        { what: 'Personnel files in the HR room', medium: 'paper' },
+      ],
+      settles: ['entity', 'headcount', 'children', 'volume'],
+    },
+    {
+      id: 'WT-M3', process: 'Payroll & statutory filings', department: 'Human Resources', experts: ['Payroll & Benefits Lead'], date: '08 Jan 2027',
+      look: [
+        { what: 'Payroll register and the monthly bank file', medium: 'screen' },
+        { what: 'PF and ESIC uploads', medium: 'screen' },
+        { what: 'Signed salary registers', medium: 'paper' },
+      ],
+      settles: ['states'],
+    },
+    {
+      id: 'WT-M4', process: 'Attendance, CCTV & IT monitoring', department: 'Admin & IT', experts: ['IT Manager', 'Admin Manager'], date: null,
+      look: [
+        { what: 'Biometric terminals — where the templates are stored', medium: 'screen' },
+        { what: 'CCTV recorder — how long footage is kept', medium: 'screen' },
+        { what: 'Endpoint monitoring console', medium: 'screen' },
+        { what: 'Visitor register at reception', medium: 'paper' },
+      ],
+      settles: ['location', 'breach', 'baselines'],
+    },
+    {
+      id: 'WT-M5', process: 'Client delivery', department: 'Operations', experts: ['Operations Head'], date: null,
+      look: [
+        { what: 'Client ticketing platform — what agents can see and export', medium: 'screen' },
+        { what: 'Call recordings and QA scoring', medium: 'screen' },
+      ],
+      settles: ['what', 'role', 'offshore_contract', 'offshore_principals', 'departments'],
+    },
+  ],
+  internalAudit: null,
   checkIn: null,
   audit: [
     { at: '10 Oct 2026, 09:30', who: 'Rohan Mehta', ref: 'DSR-2026-0018', what: 'Request forwarded from privacy@meridiansupport.in and logged', change: { field: 'Status', from: '—', to: 'New' } },
@@ -57,14 +120,6 @@ export const MERIDIAN: ClientData = {
   scoreHistory: [{ on: '09 Oct 2026', score: 19 }],
   boardIntimation: null,
   consent: null,
-  progress: [
-    { module: 'Scope & role register', seg: 'ropa', pct: 0, note: 'built from the discovery interview' },
-    { module: 'Notice & consent', seg: 'consent', pct: 0, note: 'follows the register' },
-    { module: 'DSR & grievance desk', seg: 'dsr', pct: 20, note: 'email forwarding live, 2 requests late' },
-    { module: 'Breach register', seg: 'breach', pct: 10, note: 'register open, no SOP yet' },
-    { module: 'Evidence & audit pack', seg: 'evidence', pct: 0, note: 'generated from the register' },
-  ],
-  roles: null,
   basisBreakdown: [],
   processors: [],
   dsrFocus: null,

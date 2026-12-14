@@ -56,6 +56,7 @@ export function speakable(s: string) {
     .replace(/\bDPDP\b/g, 'D P D P')
     .replace(/\bBGV\b/g, 'background verification')
     .replace(/\bDPA\b/g, 'D P A')
+    .replace(/\bDPO\b/g, 'D P O')
     .replace(/\bPA-(\d+)/g, 'P A $1')
     .replace(/\bG-0?(\d+)/g, 'G $1')
     .replace(/\bv(\d+)\b/g, 'version $1')

@@ -65,6 +65,9 @@ export function relativeTo(at: Date, now: number, kind: 'due' | 'event' = 'due')
   const days = day(at) - day(now);
 
   if (kind === 'event') {
+    // A scheduled event (a walkthrough) still ahead.
+    if (days === 1) return 'tomorrow';
+    if (days > 1) return days > 60 ? `in ${Math.round(days / 30)} months` : `in ${days} days`;
     if (min < 1) return 'just now';
     if (min < 60) return `${min}m ago`;
     if (hr < 24) return `${hr}h ago`;

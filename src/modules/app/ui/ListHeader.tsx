@@ -22,7 +22,8 @@ export default function ListHeader({ title, meta, about, right }: { title: strin
   );
 }
 
-function About({ title, children }: { title: string; children: ReactNode }) {
+/** An info button that opens a short note — what a list is, or how a page works. */
+export function About({ title, children }: { title: string; children: ReactNode }) {
   const menu = useClosable();
   return (
     <span className="relative inline-flex">

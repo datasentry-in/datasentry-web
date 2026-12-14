@@ -1,3 +1,4 @@
+import { auditLate, auditOpen } from '@/modules/app/dpdp/internalAudit';
 import { ORGS, clientData } from '@/modules/app/dpdp/mock/clients';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { lateRequests } from '@/modules/app/dpdp/sla';
@@ -5,13 +6,16 @@ import { parseDisplayDate } from '@/modules/app/dpdp/time';
 
 /**
  * What needs a consultant's attention, derived from the register, the clocks
- * and the tasks — nothing here watches a client system. The header bell, the
- * overview's attention list and the command palette all read this. A live app
- * keeps the derivation and swaps the mock imports for its data layer.
+ * and the tasks — nothing here watches a client system. The header bell and the
+ * command palette read this. A live app keeps the derivation and swaps the mock
+ * imports for its data layer.
  */
 
-/** What raised an item: a breach clock, late requests, one overdue task, open tasks, a check-in, a finding. */
-export type AttentionKind = 'incident' | 'requests' | 'task' | 'tasks' | 'check-in' | 'finding';
+/**
+ * What raised an item: a breach clock, late requests, one overdue task, open tasks, a check-in,
+ * an internal-audit finding past its close-by date, or the audit's open findings.
+ */
+export type AttentionKind = 'incident' | 'requests' | 'task' | 'tasks' | 'check-in' | 'audit-late' | 'audit';
 
 export type Attention = {
   id: string;
@@ -77,6 +81,26 @@ function forClient(slug: string, now: number | null): Attention[] {
       due: [...open].sort((a, b) => time(a.due) - time(b.due))[0].due,
     });
   }
+  // The internal audit: each finding past its close-by date (live, never stored), then the rest as one item.
+  if (d.internalAudit) {
+    const open = d.internalAudit.findings.filter(auditOpen);
+    const late = open.filter((f) => auditLate(f, now));
+    for (const f of late) {
+      out.push({
+        id: f.id, kind: 'audit-late', org: slug, tone: 'danger', title: `${f.id} past its close-by date — ${f.title}`, client: o.name,
+        meta: `${f.department} · internal audit, ${f.cycle}`, href: demoPath(slug, 'internal-audit'), owner: f.head, due: f.due,
+      });
+    }
+    const rest = open.filter((f) => !late.includes(f));
+    if (rest.length) {
+      out.push({
+        id: `audit-${slug}`, kind: 'audit', org: slug, tone: 'warn', title: `${rest.length} internal-audit finding${rest.length === 1 ? '' : 's'} open`, client: o.name,
+        meta: 'Department heads to close them by their dates', href: demoPath(slug, 'internal-audit'),
+        owners: new Set(rest.map((f) => f.head)).size,
+        due: [...rest].sort((a, b) => time(a.due) - time(b.due))[0].due,
+      });
+    }
+  }
   if (d.checkIn) {
     out.push({
       id: `check-in-${slug}`, kind: 'check-in', org: slug, tone: 'warn', title: `${d.checkIn.label} due`, client: o.name,
@@ -90,21 +114,5 @@ function forClient(slug: string, now: number | null): Attention[] {
 /** Everything that needs attention across every client — the header bell and the palette. */
 export function attentionAt(now: number | null): Attention[] {
   return ORGS.flatMap((o) => forClient(o.slug, now));
-}
-
-/**
- * One client's worklist for the overview: what needs attention, then its
- * high-severity findings — one list, ordered by what is due first.
- */
-export function workFor(slug: string, now: number | null): Attention[] {
-  const o = ORGS.find((x) => x.slug === slug)!;
-  const findings: Attention[] = clientData(slug).gaps
-    .filter((g) => g.severity === 'High')
-    .map((g) => ({
-      id: g.id, kind: 'finding', org: slug, tone: 'warn', title: g.title, client: o.name,
-      meta: `${g.id} · high-severity finding`, href: demoPath(slug, 'gaps'), owner: g.owner, due: g.due,
-    }));
-  const urgent = forClient(slug, now);
-  return [...urgent, ...findings.sort((a, b) => time(a.due) - time(b.due))];
 }
 

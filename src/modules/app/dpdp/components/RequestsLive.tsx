@@ -19,20 +19,6 @@ function useLate(org: string) {
   return { now, d, late: lateRequests(d.dsrs, windowDays(org), now) };
 }
 
-/** The overview's "Open requests" cell. */
-export function RequestsStat({ org }: { org: string }) {
-  const { now, d, late } = useLate(org);
-  const open = d.dsrs.filter((r) => r.status !== 'Closed').length;
-  return (
-    <Stat
-      label="Open requests"
-      value={open}
-      note={now === null ? 'checking response windows' : late.length ? `${late.length} past the response window` : 'none past the window'}
-      tone={late.length ? 'bad' : 'plain'}
-    />
-  );
-}
-
 /** The portfolio's "Open requests" cell, across every client. */
 export function PortfolioRequestsStat() {
   const now = useNow(60_000);
