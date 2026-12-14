@@ -1,6 +1,7 @@
 'use client';
 
 import { resetConsents, useSessionConsents } from './consentLedger';
+import { resetOpen } from './discoveryOpen';
 import { editCount } from './flowGraph';
 import { resetEdits, useRegisterEdits } from './registerEdits';
 import { resetTasks } from './tasksLive';
@@ -15,6 +16,7 @@ export function resetDemo(org?: string) {
   resetEdits(org);
   resetConsents(org);
   resetTasks(org);
+  resetOpen(org);
 }
 
 /** How much this session has changed for a client — for "N changes this session · Reset". */

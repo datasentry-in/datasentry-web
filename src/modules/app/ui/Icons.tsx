@@ -32,6 +32,13 @@ export const ICONS = {
       <rect x="9" y="9" width="5" height="5" rx="1" />
     </Svg>
   ),
+  obligations: (
+    <Svg>
+      <path d="M8 2.5v11M5 13.5h6" />
+      <path d="M3 4.5h10" />
+      <path d="m4.5 4.5-2 4.5a2 2 0 0 0 4 0zM11.5 4.5l-2 4.5a2 2 0 0 0 4 0z" />
+    </Svg>
+  ),
   discovery: (
     <Svg>
       <path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z" />
@@ -75,6 +82,14 @@ export const ICONS = {
     <Svg>
       <path d="M8 2 13.5 4v4c0 3-2.4 5-5.5 6-3.1-1-5.5-3-5.5-6V4z" />
       <path d="M8 5.5v3M8 10.7v.1" />
+    </Svg>
+  ),
+  audit: (
+    <Svg>
+      <path d="M5.5 2.5h5v2h-5z" />
+      <path d="M5.5 3.5H3.5v10h9v-10h-2" />
+      <circle cx="7.6" cy="8.6" r="1.9" />
+      <path d="m9 10 1.6 1.6" />
     </Svg>
   ),
   evidence: (

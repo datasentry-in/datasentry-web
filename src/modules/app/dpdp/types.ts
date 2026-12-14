@@ -399,6 +399,86 @@ export type CheckIn = {
   questions: CheckInQuestion[];
 };
 
+/**
+ * A joint walkthrough planned with a department's subject-matter experts: one
+ * process, the people who run it, and the systems and paper records to look at.
+ * Its agenda also takes every question the questionnaire could not settle.
+ */
+export type PlannedWalkthrough = {
+  id: string;
+  /** The process walked through, e.g. "Recruitment & candidates". */
+  process: string;
+  department: string;
+  /** Owner roles of the client's experts who join. */
+  experts: string[];
+  /** Display date, or null while it is still to be booked. */
+  date: string | null;
+  /** What is looked at — on screen, or on paper in the office. */
+  look: { what: string; medium: 'screen' | 'paper' }[];
+  /** Questionnaire question ids this walkthrough settles when they come back "Don't know". */
+  settles: string[];
+};
+
+/** How an internal-audit finding stands. Closed means the head has attested the fix; the next audit verifies it. */
+export type AuditFindingStatus = 'Open' | 'In progress' | 'Closed' | 'Verified';
+
+/**
+ * Something an internal audit found in how a department handles personal data:
+ * misuse, or practice that differs from the register. The department head is
+ * accountable for closing it by a date set from its severity.
+ */
+export type AuditFinding = {
+  id: string;
+  /** The audit cycle that raised it, e.g. "Q4 2026". */
+  cycle: string;
+  department: string;
+  /** The department head's owner role — accountable for closing it. */
+  head: string;
+  kind: 'Misuse' | 'Unsafe sharing' | 'Excess access' | 'Kept too long' | 'Differs from the register';
+  severity: Severity;
+  title: string;
+  detail: string;
+  provision: string;
+  /** How it came to light, and on what it rests. */
+  found: { basis: EvidenceBasis; how: string };
+  /** The people whose conduct it concerns — internal: the head and the DPO see the names. Empty for a process gap. */
+  people: { name: string; role: string }[];
+  raised: string;
+  /** Close-by date: raised plus the window for its severity. */
+  due: string;
+  status: AuditFindingStatus;
+  /** What closes it. */
+  fix: string[];
+  closure?: { by: string; at: string; note: string };
+  /** Found in the previous cycle too. */
+  repeat?: boolean;
+  /** A gap report finding it relates to. */
+  gap?: string;
+};
+
+export type AuditCycle = {
+  label: string;
+  fieldwork: string;
+  scope: string;
+  found: number;
+  closed: number;
+  status: 'Scheduled' | 'Findings issued' | 'Closed';
+};
+
+/** The recurring internal audit: how often, who leads, the close-by windows, every cycle and its findings. */
+export type InternalAudit = {
+  /** Months between audits. */
+  every: 1 | 3 | 6 | 12;
+  lead: string;
+  /** Owner role a late finding escalates to. */
+  escalateTo: string;
+  /** Days to close a finding, by severity. */
+  windows: Record<Severity, number>;
+  /** Newest first; the first is the next, scheduled one. */
+  cycles: AuditCycle[];
+  findings: AuditFinding[];
+};
+
 /** One item on the next walkthrough's agenda, generated from the register. */
 export type AgendaItem = { id: string; system: string; looked: string; register: string; why: string; finding?: string };
 
@@ -439,8 +519,14 @@ export type ClientData = {
   parties: Party[];
   transfers: Transfer[];
   privacyCentre: PrivacyCentre | null;
+  /** The obligations briefing for the client's leadership, before discovery. */
+  briefing: { held: string; with: string[] } | null;
   walkthrough: Walkthrough | null;
   walkthroughAgenda: AgendaItem[];
+  /** Joint walkthroughs planned per process — a client in discovery. */
+  walkthroughPlan: PlannedWalkthrough[];
+  /** The recurring internal audit of how departments handle personal data. */
+  internalAudit: InternalAudit | null;
   checkIn: CheckIn | null;
   audit: AuditEntry[];
   comments: RecordComment[];
@@ -456,10 +542,6 @@ export type ClientData = {
     anchor: string;
   } | null;
 
-  /** Overview: module completion, as the consultant last assessed it. */
-  progress: { module: string; seg: string; pct: number; note: string }[];
-  /** Overview: role determination, as counted on the register. */
-  roles: { fiduciary: { count: number; text: string }; exempt: { count: number; text: string } } | null;
   /** RoPA: how lawful bases break down, with a line on each. */
   basisBreakdown: { label: string; count: number; note: string }[];
   /** RoPA: processors and their contract status. */

@@ -370,6 +370,8 @@ body:has(.demo-root) {
 /* Live values replacing a skeleton fade in rather than snap. */
 @keyframes ds-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .demo-root .ds-fade-in { animation: ds-fade-in var(--ds-dur-base) var(--ds-ease-out) both; }
+/* A step or a picked item swapping in place (the briefing's steps): every time, not only on a visit's first page. */
+.demo-root .ds-step-in { animation: ds-page-in var(--ds-dur-page) var(--ds-ease-out) both; }
 
 /* The page entrance plays on every navigation; the figure pop-in and the
    live-value fades on the first page of a visit only. After that the shell
@@ -428,7 +430,7 @@ body:has(.demo-root) {
 .demo-root .ds-icon-in { animation: ds-icon-in var(--ds-dur-base) var(--ds-ease-out) both; transform-origin: center; transform-box: fill-box; }
 
 @media (prefers-reduced-motion: reduce) {
-  .demo-root .ds-page-in > * > *, .demo-root .ds-num-in, .demo-root .ds-fade-in, .demo-root .ds-pop, .demo-root .ds-sheet,
+  .demo-root .ds-page-in > * > *, .demo-root .ds-num-in, .demo-root .ds-fade-in, .demo-root .ds-step-in, .demo-root .ds-pop, .demo-root .ds-sheet,
   .demo-root .ds-scrim, .demo-root .ds-toast, .demo-root .ds-check-draw, .demo-root .ds-badge, .demo-root .ds-icon-in {
     animation: none !important;
   }

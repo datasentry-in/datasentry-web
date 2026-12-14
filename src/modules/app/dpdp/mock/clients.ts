@@ -9,8 +9,8 @@ import type {
   AuditEntry, ClientData, Org, OrgProfile, PrivacyCentre,
 } from '../types';
 import {
-  ACTIVITIES, AUDIT, BOARD_INTIMATION, CHECK_IN, CLIENT_THEME, COMMENTS, CONSENT_ANCHOR, CONSENT_LEDGER, CONSENT_SUMMARY,
-  CONSULTANT, DSRS, EVIDENCE_PACK, GAPS, INCIDENTS, NOTICES, OWNERS, PARTIES, PEOPLE, PRIVACY_CENTRE, PROFILES,
+  ACTIVITIES, AUDIT, BOARD_INTIMATION, BRIEFING, CHECK_IN, CLIENT_THEME, COMMENTS, CONSENT_ANCHOR, CONSENT_LEDGER, CONSENT_SUMMARY,
+  CONSULTANT, DSRS, EVIDENCE_PACK, GAPS, INCIDENTS, INTERNAL_AUDIT, NOTICES, OWNERS, PARTIES, PEOPLE, PRIVACY_CENTRE, PROFILES,
   QUESTIONNAIRE, SCORE_HISTORY, TASKS, TRANSFERS, WALKTHROUGH, WALKTHROUGH_AGENDA, lastSignIn,
 } from './data';
 import { chain, fingerprint, seal } from '../consent';
@@ -39,8 +39,11 @@ const NORTHSTAR: ClientData = {
   parties: PARTIES,
   transfers: TRANSFERS,
   privacyCentre: PRIVACY_CENTRE,
+  briefing: BRIEFING,
   walkthrough: WALKTHROUGH,
   walkthroughAgenda: WALKTHROUGH_AGENDA,
+  walkthroughPlan: [],
+  internalAudit: INTERNAL_AUDIT,
   checkIn: CHECK_IN,
   audit: AUDIT,
   comments: COMMENTS,
@@ -51,17 +54,6 @@ const NORTHSTAR: ClientData = {
     notices: seal(NOTICES),
     ledger: chain(CONSENT_LEDGER, fingerprint(CONSENT_ANCHOR)),
     anchor: fingerprint(CONSENT_ANCHOR),
-  },
-  progress: [
-    { module: 'Scope & role register', seg: 'ropa', pct: 86, note: '19 activities mapped, 25 questions open' },
-    { module: 'Notice & consent', seg: 'consent', pct: 54, note: 'notice v3 published, candidate capture live' },
-    { module: 'DSR & grievance desk', seg: 'dsr', pct: 40, note: 'intake live, no grievance contact published' },
-    { module: 'Breach register', seg: 'breach', pct: 25, note: 'register opened, SOP not signed off' },
-    { module: 'Evidence & audit pack', seg: 'evidence', pct: 69, note: '9 of 13 artefacts generated' },
-  ],
-  roles: {
-    fiduciary: { count: 17, text: 'Employee, candidate, ex-employee, dependant, visitor, vendor and prospect data. Obligations apply in full.' },
-    exempt: { count: 2, text: 'Offshore delivery for the US payer and the UK retailer. Principals are outside India under contract with a person outside India.' },
   },
   basisBreakdown: [
     { label: 's.7(i) employment purposes', count: 7, note: 'Payroll, attendance, performance, onboarding, exit — no consent needed' },

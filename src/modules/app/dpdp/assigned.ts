@@ -1,4 +1,5 @@
-import { ORGS, clientData } from '@/modules/app/dpdp/mock/clients';
+import { auditLate, auditOpen, cyclesOf, fieldwork } from '@/modules/app/dpdp/internalAudit';
+import { ORGS, clientData, personFor } from '@/modules/app/dpdp/mock/clients';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import { responseWindow } from '@/modules/app/dpdp/sla';
 import { formatDate } from '@/modules/app/dpdp/time';
@@ -8,12 +9,12 @@ import type { WorkStatus } from '@/modules/app/ui/WorkRow';
 /**
  * Assigned to me: everything on the consultant's side, across clients — the requests
  * to answer, the Board intimation to send, artefacts to review, check-ins to
- * read, interviews to run and attested fixes to look at on the next
- * walkthrough. Owners' work in their own systems is theirs (tasks); this is the
+ * read, interviews to run, walkthroughs to hold, the next internal audit to run
+ * and attested fixes to look at on the next walkthrough. Owners' work in their own systems is theirs (tasks); this is the
  * consultant's. Derived from each client's data; a live app adds assignment.
  */
 
-export type WorkKind = 'Request' | 'Board intimation' | 'Evidence' | 'Check-in' | 'Discovery' | 'Walkthrough';
+export type WorkKind = 'Request' | 'Board intimation' | 'Evidence' | 'Check-in' | 'Discovery' | 'Walkthrough' | 'Internal audit';
 
 export type AssignedItem = {
   id: string;
@@ -63,9 +64,36 @@ export function assignedAt(now: number | null): AssignedItem[] {
     }
     if (!d.registerBuilt) {
       out.push({
-        ...base, id: `${o.slug}:discovery`, kind: 'Discovery', title: 'Run the discovery interview',
+        ...base, id: `${o.slug}:discovery`, kind: 'Discovery', title: 'Run the HR discovery questionnaire',
         context: 'nothing is on the register yet', href: demoPath(o.slug, 'discovery'), status: 'todo', statusLabel: 'Not started',
       });
+    }
+    for (const w of d.walkthroughPlan.filter((x) => x.date)) {
+      out.push({
+        ...base, id: `${o.slug}:${w.id}`, kind: 'Walkthrough', ref: w.id, title: `Hold the ${w.process.toLowerCase()} walkthrough`,
+        context: `with the ${w.experts.join(' and ')}`, href: demoPath(o.slug, 'walkthrough'), due: w.date!,
+        status: 'todo', statusLabel: 'Scheduled',
+      });
+    }
+    if (d.internalAudit) {
+      const { next } = cyclesOf(d.internalAudit);
+      const open = d.internalAudit.findings.filter(auditOpen);
+      const late = open.filter((f) => auditLate(f, now));
+      if (next) {
+        out.push({
+          ...base, id: `${o.slug}:audit:${next.label}`, kind: 'Internal audit', title: `Run the ${next.label} internal audit`,
+          context: open.length ? `${open.length} findings still open from earlier audits` : next.scope,
+          href: demoPath(o.slug, 'internal-audit'), due: fieldwork(next).start,
+          status: 'todo', statusLabel: 'Scheduled',
+        });
+      }
+      for (const f of late) {
+        out.push({
+          ...base, id: `${o.slug}:audit:${f.id}`, kind: 'Internal audit', ref: f.id, title: `Escalate ${f.id} to ${personFor(d.owners, d.internalAudit.escalateTo).name}, ${d.internalAudit.escalateTo}`,
+          context: `${f.department} — past its close-by date`, href: demoPath(o.slug, 'internal-audit'), due: f.due,
+          status: 'overdue', statusLabel: 'Past its close-by date',
+        });
+      }
     }
     for (const e of d.evidence.filter((x) => x.status === 'Review pending' || x.status === 'Incomplete')) {
       out.push({

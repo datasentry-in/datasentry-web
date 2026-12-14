@@ -3,6 +3,7 @@ import ModulePending from '@/modules/app/dpdp/components/ModulePending';
 import type { Observation } from '@/modules/app/dpdp/types';
 import { demoPath } from '@/modules/app/dpdp/routes';
 import WalkthroughAgenda from '@/modules/app/dpdp/components/WalkthroughAgenda';
+import WalkthroughPlan from '@/modules/app/dpdp/components/WalkthroughPlan';
 import { BasisTag } from '@/modules/app/dpdp/components/Tags';
 import {
   Button, DemoNote, Fact, Facts, PageHeader, Panel, TableWrap, Tag, Td, Th,
@@ -15,6 +16,23 @@ const resultTag = (r: Observation['result']) =>
 export default async function Walkthroughs({ params }: { params: Promise<{ org: string }> }) {
   const { org, d } = await loadClient(params);
   const WALKTHROUGH = d.walkthrough;
+  if (!WALKTHROUGH && d.walkthroughPlan.length) {
+    const dated = d.walkthroughPlan.filter((w) => w.date);
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          title="Joint walkthroughs"
+          sub={`The questionnaire gets what ${org.name.split(' ')[0]}’s people can tell. These sessions show the rest: the consultant sits with the people who run each process and looks at the systems and paper they use. The client keeps control of the screen.`}
+        />
+        <Facts>
+          <Fact label="Sessions" value={d.walkthroughPlan.length} note="one per process" />
+          <Fact label="Scheduled" value={dated.length} note={dated.length ? `from ${dated[0].date}` : undefined} />
+          <Fact label="On paper" value={d.walkthroughPlan.flatMap((w) => w.look).filter((l) => l.medium === 'paper').length} note="records seen in person, not on screen" />
+        </Facts>
+        <WalkthroughPlan org={org.slug} />
+      </div>
+    );
+  }
   if (!WALKTHROUGH) return <ModulePending org={org} title="Consultant walkthroughs" what="A walkthrough agenda" />;
   const obs = WALKTHROUGH.observations;
   const findings = [...new Set(obs.map((o) => o.finding).filter(Boolean))];
@@ -22,8 +40,8 @@ export default async function Walkthroughs({ params }: { params: Promise<{ org: 
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Consultant walkthroughs"
-        sub={`On a review call, ${org.name} screen-shares a system and the consultant records what they see. The client keeps control of their system; the register gets observed facts instead of declared ones.`}
+        title="Joint walkthroughs"
+        sub={`The consultant sits with the people who run each process at ${org.name} and records what they see — on screen and on paper. The client keeps control of their system; the register gets observed facts instead of declared ones.`}
       />
 
       <Facts>

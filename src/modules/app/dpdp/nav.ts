@@ -11,13 +11,14 @@ export type NavGroup = { title: string; items: NavItem[] };
 
 export const MODULES: NavItem[] = [
   { seg: '', label: 'Overview', icon: 'overview', key: 'o', keywords: 'readiness score home' },
-  { seg: 'discovery', label: 'Discovery', icon: 'discovery', key: 'd', keywords: 'interview questionnaire' },
+  { seg: 'discovery', label: 'Discovery', icon: 'discovery', key: 'd', keywords: 'interview questionnaire hr' },
   { seg: 'ropa', label: 'RoPA register', icon: 'ropa', key: 'r', keywords: 'processing activities records' },
   { seg: 'flows', label: 'Data flows', icon: 'flows', key: 'f', keywords: 'processors cross-border transfers' },
   { seg: 'gaps', label: 'Gap report', icon: 'gaps', key: 'g', keywords: 'findings rules remediation' },
   { seg: 'consent', label: 'Notice & consent', icon: 'consent', key: 'c', keywords: 'ledger withdrawal notice' },
   { seg: 'dsr', label: 'DSR desk', icon: 'dsr', key: 's', keywords: 'requests erasure access grievance' },
   { seg: 'breach', label: 'Breach register', icon: 'breach', key: 'b', keywords: 'incident 72-hour board intimation' },
+  { seg: 'internal-audit', label: 'Internal audit', icon: 'audit', key: 'u', keywords: 'pii misuse discrepancies department head accountable quarterly' },
   { seg: 'evidence', label: 'Evidence pack', icon: 'evidence', key: 'e', keywords: 'audit artefacts documents' },
 ];
 
@@ -30,13 +31,15 @@ export const INTAKE: NavItem[] = [
 ];
 
 /**
- * Work across every client, above the modules: what changed and needs you, and
- * what is yours to do. These live at the console root (`demoPath(seg)`), not
- * under a client, and are views over the modules — never a replacement for them.
+ * Above the modules, at the console root (`demoPath(seg)`), not under a client:
+ * what changed and needs you, what is yours to do — views over the modules,
+ * never a replacement for them — and the obligations briefing, the pitch shown
+ * to a prospect before there is a client at all.
  */
 export const WORK: NavItem[] = [
   { seg: 'inbox', label: 'Inbox', icon: 'inbox', key: 'i', keywords: 'notifications changes comments mentions' },
   { seg: 'assigned', label: 'Assigned to me', icon: 'assigned', key: 'm', keywords: 'my work responses reviews to do' },
+  { seg: 'obligations', label: 'Obligations', icon: 'obligations', key: 'l', keywords: 'briefing pitch deck prospect act rules penalties fiduciary processor what the law asks' },
 ];
 
 export const NAV: NavGroup[] = [

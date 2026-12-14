@@ -7,6 +7,9 @@ App Router codebase. No backend, no database, no tests. Product scope lives in
 ## Commands
 
 ```bash
+./scripts/dev.sh start               # staged start on :4000 (after firma.bz's scripts/dev.sh)
+./scripts/dev.sh start --port=4100   # another port; --prod for a clean build + next start
+./scripts/dev.sh stop --port=4100    # stop the app on that port and this folder's dev server
 npm run dev          # dev server
 npm run build        # production build — run before every commit
 npx tsc --noEmit     # type-check
@@ -50,7 +53,8 @@ src/app/                 routes only — keep page files thin
   (web)/                 datasentry.in/*      route group, no URL segment; cookie banner
   app/                   datasentry.in/app/*  product layout: console.css, noindex
     dpdp-demo/           the clickable DPDP mock
-      (console)/         consultant console — sign-in gate + DemoShell; inbox, assigned, [org]/<module>
+      (console)/         consultant console — sign-in gate + DemoShell; inbox, assigned, obligations (the pre-sales
+                         briefing), [org]/<module>
       (public)/p/[org]/  client-branded public pages: privacy centre, request, incident report, apply (candidate
                          consent), staff (employee consents), withdraw
 src/modules/web/         marketing components
@@ -60,11 +64,22 @@ src/modules/app/dpdp/    the DPDP product
   components/            shell, sign-in, data map, countdowns, discovery interview, command palette
   types.ts               every domain type, incl. ClientData (the shape a live data layer returns)
   statute.ts             statutory dates and the data principal's rights — real, reused by a live app
+  obligations.ts         the Act explained, for the pre-sales briefing and as the skeleton of every client's overview —
+                         roles (s.2(i)/(k)), scope, ten obligations in four groups (each: what it asks, an example,
+                         enough vs full, as a processor, the most it costs), the penalty Schedule and s.33(2) factors,
+                         the illustrative ladder, the engagement path; `obligationOf` files a finding under one by its
+                         first provision. Real content, not mock: a live app reuses it
+  standing.ts            where a client stands on each obligation: its stage (not assessed / gaps open / being fixed /
+                         minimum met / full), derived from the gap report (live, with register edits) and the internal
+                         audit's open findings — never stored; the overview reads it
+  internalAudit.ts       the recurring internal audit's logic: open / late (live from the clock), cycles, fieldwork dates
+  discoveryOpen.ts       every "Don't know" in the questionnaire and where it was sent (a person or a walkthrough);
+                         the interview writes it, the walkthroughs page reads it
   routeData.ts           loadClient(params) — resolves a route's client or 404s; orgParams for static params
   sla.ts                 responseWindow / lateRequests — the one live calculation of request deadlines
   score.ts               readiness score bands (colour, verdict)
   nav.ts                 modules and intake pages — the sidebar, ⌘K palette and shortcuts all read it
-  attention.ts           what needs attention, derived from register/clocks/tasks — bell, overview, palette
+  attention.ts           what needs attention, derived from register/clocks/tasks — bell, palette
   workStatus.ts          finding/task/request statuses and severities → WorkRow glyphs (with hover labels)
   inbox.ts               the inbox: others' changes and comments across clients; unread state per viewer
   assigned.ts            the consultant's work across clients (requests, intimations, reviews, check-ins…)
@@ -79,9 +94,9 @@ src/modules/app/dpdp/    the DPDP product
   tasksLive.ts           fulfilment tasks as they stand: recorded + raised by this session's withdrawals + attestations
   demoState.ts           resetDemo() — every session change back to the data as recorded (the tour starts here)
   i18n.ts                the public consent pages' own words in hi/mr/kn/te; `translator` falls back to English
-  tour.ts                the guided tour: 11 chapters, the pitch end to end (overview → discovery, live → register →
-                         map → gaps → consent → loophole → rights → breach → proof → how DataSentry runs it), covering
-                         every sidebar item; copy + targets + actions
+  tour.ts                the guided tour: 13 chapters, the pitch end to end (what the Act asks → overview → discovery,
+                         live → register → map → gaps → consent → loophole → rights → breach → internal audit → proof →
+                         how DataSentry runs it), covering every sidebar item; copy + targets + actions
   tourNarration.ts       the tour's recorded narration: voice (Kokoro af_heart, American), pauses, pinned words,
                          what each card says aloud, clip lookup (silent when a card's words changed since)
   routes.ts              DEMO_BASE + demoPath()
@@ -121,7 +136,7 @@ src/modules/app/dpdp/    the DPDP product
 - **Pages read like documents (Notion).** A `Panel` that holds an object you work in (table, row
   list, map) is `flush` and framed; any other `Panel` is a heading over content with no frame.
   Sections are `space-y-8` apart; prose stops at ~46rem (`p.leading-relaxed`).
-- **Stat strips only on the overview and portfolio.** Module pages carry their figures as one row
+- **Stat strips only on the portfolio** (the overview carries the score alone). Module pages carry their figures as one row
   of properties under the title (`Facts`/`Fact`; notes on hover).
 - **White canvas, hairlines, no shadows.** Grey is for hover, the active nav item, table heads
   and disabled inputs — never a surface. `PageHeader` is one title plus one line:
@@ -144,9 +159,10 @@ src/modules/app/dpdp/    the DPDP product
   vocabulary (RoPA, notice & consent, data principal requests, breach register, evidence pack…). Never
   merge, hide or rename them into generic product terms. Cross-cutting views (Inbox, Assigned to me) sit in their
   own section above "Modules" and name every item in the same vocabulary.
-- **Across clients comes first.** Inbox (`g i`) and Assigned to me (`g m`) sit at the console root, above the
-  modules in the sidebar, which is on every page and never drops the modules. Inbox = what *others* changed or said (audit trail +
-  comments); running clocks stay in the bell. Assigned to me = the consultant's side; owners' work is Tasks.
+- **Across clients comes first.** Inbox (`g i`), Assigned to me (`g m`) and Obligations (`g l`, the pre-sales briefing)
+  sit at the console root, above the modules in the sidebar, which is on every page and never drops the modules. Inbox =
+  what *others* changed or said (audit trail + comments); running clocks stay in the bell. Assigned to me = the
+  consultant's side; owners' work is Tasks.
   The sidebar counts unread inbox items and late work only. Read state is per viewer (`ui/storedSet.ts`).
 - **New pages or alerts** go in `nav.ts` / `attention.ts`; the sidebar, bell, ⌘K
   palette and `g`-then-key shortcuts (`Shortcuts.tsx`, `?` lists them) pick them up.
@@ -267,9 +283,9 @@ src/modules/app/dpdp/    the DPDP product
   write appears in both. **The tour's place is not** (`shared: false`): shared, every open tab would run the tour
   and play its narration at once. A new browser session starts from the data as recorded; "Reset demo data" (account menu)
   and starting the tour call `resetDemo()`.
-- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: eleven
-  chapters walking a firm from first interview to compliance file and the consultant's cross-client view, opening
-  on a scene-setting card and closing on what the programme covers. Every sidebar item is in it — keep it that
+- **The guided tour** (`ui/tour/`, chapters in `dpdp/tour.ts`; designed after firma.bz's) is the pitch: thirteen
+  chapters walking a firm from the pre-sales briefing on the Act to compliance file and the consultant's cross-client
+  view, opening on a scene-setting card at the briefing and closing on what the programme covers. Every sidebar item is in it — keep it that
   way when the sidebar changes. Each step is a card pointed at a `data-tour` target (`Panel` takes `tour=`) with an
   SVG-dimmed spotlight (22% — light, so the page stays the subject), narrated by a clip recorded with Kokoro (`narration.ts` plays it; words fade
   in as spoken via `readAlong.ts`; a Play button when the browser blocks sound; silent, on a reading timer, when a
@@ -328,8 +344,12 @@ src/modules/app/dpdp/    the DPDP product
   heading; it is sticky, and the footer sits inside the content column (not under the whole row) so on
   a page shorter than the sidebar it never slides up under the header; collapsible to icons (`[`,
   state in localStorage via `ui/prefs.ts`), "Powered by DataSentry" at its foot.
-- **Overview order**: next step → "What needs doing" (one worklist) → "Where things stand" (score,
-  headline figures, module cards) → context (role determination, recent activity). Action before status.
+- **The overview is built on the obligations** (decided 14 Dec 2026, after Dharita Gada: the old one was too dense).
+  Three things only: the next step → where the client stands (the readiness score at each review, marked on the
+  briefing's 25 / 50 / 75 / minimum / 100 ladder, `Ladder.tsx`) → the Act's ten obligations in the briefing's four
+  groups, each with its stage from `standing.ts` (a four-step meter, one line on what is open) and leading to the module
+  where its work is done. Nothing else: work waiting on people is in the bell and Assigned to me, what changed is in
+  the Inbox, figures and roles are in each module. Action before status.
 - **Colour carries meaning only, and stays calm**: red = overdue/unlawful, amber = needs attention,
   green = settled, blue = the one primary action. A stat or property that is bad gets a *dot*, not
   red text; aim for one red thing per page. The header carries no alert chip — the bell holds it.
@@ -354,7 +374,8 @@ src/modules/app/dpdp/    the DPDP product
   (interview, check-in), *observed* (consultant walkthrough) or *attested* (owner, on a task) — label it
   with `BasisTag`, and never present an attestation as verified.
 - **Timestamps from user actions** use `time.ts` inside event handlers, never during render.
-- **The discovery interview** (`mock/interview.ts`, `DiscoveryInterview.tsx`) asks 15 seed questions — entity,
+- **The discovery interview** (`mock/interview.ts`, `DiscoveryInterview.tsx`) — the HR discovery questionnaire,
+  HR first, then the other departments; its guardrails sit behind the info button by the title — asks 15 seed questions — entity,
   headcount, offices (incl. abroad, s.3), systems, role (client's instructions or ours, per process), the offshore
   exemption as **two** questions (contract with a person outside India; people outside India — both must hold),
   children and guardians (s.9), volume and sensitivity (SDF risk, s.10), hosting and transfers (s.16), processors
@@ -372,6 +393,32 @@ src/modules/app/dpdp/    the DPDP product
   register edits' `added`) puts it in the client's RoPA, every row AI-suggested, bases as the ITES pack suggests,
   retention "Not stated", roles from the rules — so a client in discovery (Meridian) gets a draft register
   (`DraftRegister.tsx`) that the rule engine already reads. Its other modules stay "Starts after discovery".
+- **The engagement runs in this order** (Dharita Gada, DPDP consultant and product owner): a briefing on the Act for
+  a prospect's leadership (pre-sales) → the HR discovery questionnaire → joint walkthroughs with each process's
+  people → a recurring internal audit → the register, fixes and the evidence pack. `PATH` in `obligations.ts` is that
+  order. Her standing rule: **very easy to operate, simple information architecture, no screen overloaded** — one
+  step, one list or one record at a time.
+- **Obligations** (`obligations` at the console root, `ObligationsBriefing.tsx`) is the briefing — a pitch deck shown
+  to a prospect's leadership before there is a client, so it is not a client module and holds no client's data.
+  Examples are generic (any organisation, any sector — never one client's departments). Five steps, one on screen at
+  a time (a step rail, Back/Next, ←/→): who it applies to (Data Fiduciary and Data Processor — the statute's terms;
+  "controller" only as the GDPR gloss), what it asks (a list of the ten obligations beside the picked one's detail),
+  what it costs (the Schedule), the road to compliant, getting there (the Rules' dates and the path). **The Act has
+  no percentages**: the ladder (25 / 50 / 75 / minimum / 100) is a guide the page says is one, and everything below
+  the minimum is red. Once a client is onboarded, its overview marks its score on the same ladder and shows the same
+  ten obligations. Penalty amounts are spoken via `spoken` ("250 crore rupees").
+- **Walkthroughs are joint, per process.** Before the first one runs, a client has a `walkthroughPlan`: one session
+  per process, HR first, with the people who run it, what will be looked at — on screen or on paper — and the
+  questionnaire questions it settles. A "Don't know" in the questionnaire asks "Who would know?" (the person, or
+  the walkthrough that settles it); routed ones show on that session as "sent here". After sessions run, the page
+  shows observations against the register (Northstar).
+- **Internal audit** (`[org]/internal-audit`, `AuditFindings.tsx`, `AuditSchedule.tsx`) is a worklist: findings
+  of misuse and of practice that differs from the register, grouped by department with the head accountable, a
+  close-by date set by severity (`windows`), escalation to a named role when late (live — never stored as
+  "overdue"), the people involved (internal: the head and the DPO only), what closes it, and history. A head's
+  attestation closes a finding; only the next cycle marks it Verified. Cycles repeat on a cadence (`every`); a
+  client with no audit yet shows "Starts after the walkthroughs". Late findings reach the bell, the overview and
+  Assigned to me.
 - **Model fills fields; the rule engine draws conclusions.** Copy and UI in the mock keep
   that line: AI-suggested content carries provenance; findings cite a provision.
 - **Statutory citations need Gazette verification** before any generated document is
